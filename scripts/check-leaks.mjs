@@ -54,6 +54,8 @@ export function scan(file, text) {
       for (const m of line.matchAll(re)) {
         const value = m[1] ?? m[0];
         if (rule === 'long random text' && (entropy(value) < 4.3 || /^[a-z_/-]+$/i.test(value))) continue;
+        // The address of a file attached on GitHub ends in an id that says where it is, and opens nothing by itself.
+        if (rule === 'long random text' && /(^|\/)user-attachments\/assets\/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(value)) continue;
         // A masked value ("••••••••", "xxxxxxxx") is a placeholder, not a credential.
         if (new Set(value).size < 4) continue;
         if (!ALLOWED.has(`${file}|${rule}`)) found.push({ file, line: i + 1, rule });

@@ -41,6 +41,18 @@ describe('what is found', () => {
 });
 
 describe('what is left alone', () => {
+  test('the address of a video attached on GitHub, and only that', () => {
+    // One run of hex digits cut in the five groups of an id, so it is as varied as a real one.
+    const hex = rnd(32, '0123456789abcdef');
+    const id = [0, 8, 12, 16, 20].map((from, i, all) => hex.slice(from, all[i + 1] ?? 32)).join('-');
+    assert.deepEqual(rules(`https://github.com/user-attachments/assets/${id}`, 'README.md'), []);
+    // One letter off in the address and the same id is reported: the exception is what keeps it out above.
+    assert.ok(rules(`https://github.com/user-attachmentz/assets/${id}`, 'README.md').includes('long random text'));
+    // The same id with more behind it, or under another address, is still long random text.
+    assert.ok(rules(`https://github.com/user-attachments/assets/${id}${rnd(20)}`, 'README.md').includes('long random text'));
+    assert.ok(rules(`https://example.com/keys/${rnd(44)}`, 'README.md').includes('long random text'));
+  });
+
   test('ordinary code, long names, paths and placeholders', () => {
     for (const text of [
       'const token = body.token;',
