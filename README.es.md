@@ -12,9 +12,9 @@ Código abierto, gratis, licencia MIT. Tus datos se quedan en tu computadora. La
   <a href="docs/media/kodebots-demo.mp4"><img src="docs/media/kodebots-demo-poster.jpg" alt="Video de demostración de KodeBots: la dueña de una panadería pequeña reparte trabajo real entre un equipo de bots" width="820"></a>
 </p>
 
-**[▶ Ver la demostración](docs/media/kodebots-demo.mp4)** (80 segundos, con sonido, narración en inglés).
+**[▶ Ver la demostración](docs/media/kodebots-demo.mp4)** (73 segundos, con sonido, narración en inglés).
 
-Las tareas del video son reales: cada una corrió en un Claude Code de verdad, y la etiqueta en pantalla dice cuánto se aceleró cada espera. Un bot construye un juego pequeño para el navegador, el coordinador reparte un lanzamiento entre dos bots, un informe semanal sale de las notas, un bot graba un video narrado con la voz del Estudio local, y la dueña responde los pedidos de acceso. La empresa, Aurora Bakery, es inventada, y sus números también; la narradora es una voz generada, y las tres imágenes que el bot convierte en video se dibujaron para la demostración.
+Las tareas del video son reales: cada una corrió en un Claude Code de verdad, y la etiqueta en pantalla dice cuánto se aceleró cada espera. Un bot construye un juego pequeño para el navegador, el coordinador reparte un lanzamiento entre dos bots, un informe semanal sale de las notas, un bot graba un video narrado con la voz del Estudio local, y la dueña responde los pedidos de acceso. La empresa, Aurora Bakery, es inventada, y sus números también; la narradora es una voz generada, la música y los efectos de sonido también se generaron, y las tres imágenes que el bot convierte en video se dibujaron para la demostración.
 
 <p align="center"><img src="docs/media/kodebots-team.gif" alt="El coordinador entrega el trabajo a dos bots, y cada uno empieza a trabajar en su mesa" width="720"></p>
 
