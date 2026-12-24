@@ -16,7 +16,8 @@ try {
     const t = input.tool_input ?? {};
     // Credentials are hidden before the cut, so half a password never stays at the end of the line.
     const detail = maskSecrets(String(t.command ?? t.file_path ?? t.url ?? t.query ?? t.pattern ?? t.description ?? '').replace(/\s+/g, ' ')).slice(0, 200);
-    const bot = path.basename(String(input.cwd ?? ''));
+    // The folder of the bot, whichever way the system writes the path.
+    const bot = String(input.cwd ?? '').split(/[\\/]+/).filter(Boolean).pop() ?? '';
     // The day and the hour both follow the owner's clock.
     const day = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
     appendFileSync(path.join(dir, `${day}.md`), `- ${now.toTimeString().slice(0, 8)} **${bot}** ${input.tool_name}${detail ? `: ${detail}` : ''}\n`);

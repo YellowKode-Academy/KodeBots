@@ -172,7 +172,8 @@ describe('the bots are denied KodeBots\' own files', () => {
   test('the settings of a run carry the deny rules, in the spelling the permission rules use', async () => {
     await app.run({ bot: 'lupa', task: 'oi' });
     const deny = app.readJson('run', 'lupa.settings.json').permissions.deny;
-    const real = (await import('node:fs')).realpathSync(app.home);
+    // The name the disk has for the folder: a short Windows name (RUNNER~1) becomes the long one, as in the server.
+    const real = (await import('node:fs')).realpathSync.native(app.home);
     const base = build.rulePath(real);
     assert.match(base, process.platform === 'win32' ? /^\/\/[a-z]\// : /^\/\//);
     assert.ok(!base.includes('\\'));

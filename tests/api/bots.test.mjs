@@ -263,7 +263,9 @@ describe('files of a bot', () => {
     const md = await app.call('GET', `bots/lupa/file?path=${encodeURIComponent('relatório final.md')}`);
     assert.equal(md.text, '# Relatório\n');
     assert.match(md.headers.get('content-type'), /^text\/plain/);
-    assert.match((await app.call('GET', 'bots/lupa/file?path=out%5Cdeep%5Cdata.csv')).headers.get('content-type'), /^text\/csv/);
+    // A backslash separates folders on Windows only; elsewhere it is a letter of the name.
+    const deep = process.platform === 'win32' ? 'out%5Cdeep%5Cdata.csv' : 'out/deep/data.csv';
+    assert.match((await app.call('GET', `bots/lupa/file?path=${deep}`)).headers.get('content-type'), /^text\/csv/);
   });
 
   test('never serves anything outside the folder of that bot', async () => {

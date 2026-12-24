@@ -23,6 +23,7 @@ npm install
 npm run dev          # http://127.0.0.1:5179 (Vite + API local no mesmo processo)
 npx tsc --noEmit     # checagem de tipos; tem que ficar limpa
 npm run i18n         # textos sem tradução; tem que sair limpo
+npm run leaks        # credenciais nos arquivos que o git publica; tem que sair limpo
 npm test             # suíte automatizada (node:test); tem que passar inteira
 npm run build        # tipos + build de produção
 npm run build:app    # o aplicativo: telas + servidor em um arquivo (dist/server/standalone.js)
@@ -39,6 +40,7 @@ Uma mudança só está pronta com a suíte passando **e** depois de exercitada n
 - `tests/api/`: todas as rotas da API com um Claude Code falso (`tests/helpers/fake-claude/`), que grava o que recebeu e responde conforme um roteiro. Use `boot()` de `tests/helpers/api/harness.mjs`.
 - `tests/security/`: origem dos pedidos, linha de comando no Windows, migração, protocolo dos blocos, credenciais, automações de proteção, caminhos.
 - Todo arquivo de teste começa com padrões seguros (`tests/helpers/app.mjs`): a chave do cofre em arquivo comum (`KODEBOTS_KEYRING=file`), a página do celular só em `127.0.0.1` (`KODEBOTS_PHONE_HOST`) e um endereço do Ollama onde ninguém responde (`KODEBOTS_OLLAMA_URL`). Para ler uma credencial guardada num teste use `app.connections()`, que abre o cofre; o `mcps.json` nunca tem credencial em texto.
+- `scripts/check-leaks.mjs` (`npm run leaks`): procura credenciais nos arquivos que o git publica e diz onde e qual regra, nunca o valor. Um valor inventado de teste só é aceito se o arquivo e a regra estiverem em `ALLOWED`, com o motivo no comentário.
 - `tests/local/`: o Estúdio local. Os testes com modelos de verdade só rodam se os modelos já estiverem baixados (`KODEBOTS_MEDIA_TEST_MODELS`); sem eles, são pulados.
 
 Rota nova ou regra nova de segurança entra com teste. Um teste que falha por causa de um defeito do produto é corrigido no produto, não no teste.

@@ -12,6 +12,7 @@
     "shortcut": "node scripts/make-shortcut.mjs",
     "preview": "vite preview",
     "i18n": "node --experimental-strip-types scripts/check-i18n.mjs",
+    "leaks": "node scripts/check-leaks.mjs",
     "test": "node --test --test-force-exit \"tests/**/*.test.mjs\""
   },
   "dependencies": {
