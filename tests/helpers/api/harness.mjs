@@ -3,7 +3,7 @@
 // be the real CLI. No test in tests/api may reach the real `claude`.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -86,7 +86,8 @@ export function starterSkills(...keep) {
  *   reaches the Ollama of this computer.
  */
 export async function boot({ claude = true, npm = false, version, help, prepare, keyring = 'file', ollama = 'http://127.0.0.1:9' } = {}) {
-  const base = mkdtempSync(path.join(tmpdir(), 'kodebots-api-'));
+  // The name the disk has for it: on macOS the temp folder is a link, and a program started in a folder reports the real one.
+  const base = realpathSync(mkdtempSync(path.join(tmpdir(), 'kodebots-api-')));
   const home = path.join(base, 'home');
   const ctl = path.join(base, 'fake');
   const user = path.join(base, 'user');

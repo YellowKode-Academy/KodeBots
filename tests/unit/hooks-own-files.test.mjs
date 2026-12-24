@@ -4,7 +4,7 @@
 // so every path here lives in a throwaway folder.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, test } from 'node:test';
@@ -98,6 +98,32 @@ describe('terminal commands', () => {
   for (const tail of ['mcps.jso*', '*.json', 'mcps.j?on', 'hooks/*']) {
     test(`refuses a wildcard that reaches the files: "cat <data>/${tail}"`, () => refused('Bash', { command: `cat ${FWD}/${tail}` }));
   }
+});
+
+// A link to the data folder is another name for it, and a wildcard cannot be looked up on the disk:
+// the folders in front of the wildcard are.
+describe('through a link to the data folder', () => {
+  const LINK = path.join(mkdtempSync(path.join(os.tmpdir(), 'kodebots-unit-link-')), 'atalho');
+  symlinkSync(H, LINK, 'junction');
+  const L = LINK.replaceAll('\\', '/');
+
+  test('a file named through the link', () => {
+    refused('Read', { file_path: path.join(LINK, 'mcps.json') });
+    refused('Bash', { command: `cat ${L}/mcps.json` });
+  });
+
+  for (const tail of ['mcps.jso*', '*.json', 'mcps.j?on', 'hooks/*']) {
+    test(`refuses a wildcard through the link: "cat <link>/${tail}"`, () => refused('Bash', { command: `cat ${L}/${tail}` }));
+  }
+
+  test('a search with a wildcard through the link', () => {
+    refused('Glob', { pattern: `${L}/config/**/*.json` });
+    refused('Glob', { pattern: 'config/**' }, LINK);
+  });
+
+  test('notes stay open through the link', () => {
+    passes('Bash', { command: `cat ${L}/vault/*.md` });
+  });
 });
 
 // The search tools print the lines they find, so a search over the data folder shows what is inside mcps.json.

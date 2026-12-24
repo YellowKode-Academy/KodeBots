@@ -643,6 +643,23 @@ function realPath(file) {
   return '';
 }
 
+/**
+ * A path with a wildcard cannot be looked up on the disk, but the folders in front of the
+ * wildcard can: through a link to the data folder, "link/mcps.jso*" is still the data folder.
+ */
+function realGlobPath(typed) {
+  const parts = String(typed).replaceAll('\\', '/').split('/');
+  const at = parts.findIndex((part) => /[*?[{]/.test(part));
+  if (at < 1) return '';
+  // "C:" alone is the folder the command runs in on that disk, so the top of a disk keeps its slash.
+  const front = parts.slice(0, at).join('/');
+  const head = realPath(/^([a-z]:)?$/i.test(front) ? `${front}/` : front);
+  return head ? tidyPath(`${head}/${parts.slice(at).join('/')}`) : '';
+}
+
+/** A path by the name the disk has for it, whether or not it holds a wildcard. */
+const diskPath = (typed) => (/[*?]/.test(typed) ? realGlobPath(typed) : realPath(typed));
+
 /** A wildcard pattern as the body of a regular expression. Throws when it cannot be one. */
 const globBody = (glob) =>
   glob
@@ -1060,7 +1077,7 @@ export function judgeOwnFiles(toolName, toolInput, home, cwd) {
   // A relative name is read from where the tool runs, and from every folder the command moves to.
   const from = [String(cwd || '.'), ...(isCommand ? foldersEntered(t.command, cwd) : [])];
   /** A path as written and as the disk names it. The top of the disk is "/". */
-  const asNamed = (typed) => [tidyPath(typed) || '/', /[*?]/.test(typed) ? '' : realPath(typed)].filter(Boolean);
+  const asNamed = (typed) => [tidyPath(typed) || '/', diskPath(typed)].filter(Boolean);
   // A search prints the lines it finds: one over the whole data folder would show the credentials.
   const searches = isCommand && /(^|[\s;&|(])(grep|egrep|fgrep|rg|ag|ack|findstr|select-string|sls)(\.exe)?\s/i.test(t.command);
   for (const word of words) {
@@ -1117,7 +1134,7 @@ export function judgeTrace(toolName, toolInput, home, cwd) {
   for (const word of words) {
     for (const dir of from) {
       const typed = path.resolve(dir, ownSpelling(word));
-      for (const full of [tidyPath(typed), /[*?]/.test(typed) ? '' : realPath(typed)].filter(Boolean)) {
+      for (const full of [tidyPath(typed), diskPath(typed)].filter(Boolean)) {
         for (const base of bases) {
           for (const place of TRACE) {
             const parts = full.split('/');

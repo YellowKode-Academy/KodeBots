@@ -3,7 +3,7 @@
 // real `claude` or the owner's data.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -53,7 +53,8 @@ export const block = (name, value) => '```' + name + '\n' + (typeof value === 's
  * install, a tampered file). `version`/`help` change what the stand-in CLI says about itself.
  */
 export async function boot({ prepare, version, help, claude = true } = {}) {
-  const base = mkdtempSync(path.join(tmpdir(), 'kodebots-sec-'));
+  // The name the disk has for it: on macOS the temp folder is a link, and a program started in a folder reports the real one.
+  const base = realpathSync(mkdtempSync(path.join(tmpdir(), 'kodebots-sec-')));
   const home = path.join(base, 'home');
   const ctl = path.join(base, 'fake');
   const user = path.join(base, 'user');

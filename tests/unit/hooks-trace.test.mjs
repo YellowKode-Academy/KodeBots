@@ -2,7 +2,8 @@
 // what happened. A bot reads them; only KodeBots writes there. The data folder is the parent of
 // the script's folder, so every path here lives in a throwaway folder.
 import assert from 'node:assert/strict';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, test } from 'node:test';
 import { hookSandbox } from './helpers/hooks.mjs';
@@ -64,6 +65,14 @@ describe('the diary', () => {
     refused(DIARY, 'Bash', { command: `sed -i 's/ana/bia/' ${FWD}/vault/Registro/2026-01-05.md` });
     refusedWhole(DIARY, 'Bash', { command: 'cd ../../vault && rm -rf Registro' });
     refused(DIARY, 'Bash', { command: `truncate -s 0 ${FWD}/vault/Registro/*.md` });
+  });
+
+  test('a wildcard through a link to the data folder does not change it', () => {
+    const link = path.join(mkdtempSync(path.join(tmpdir(), 'kodebots-unit-link-')), 'atalho');
+    symlinkSync(H, link, 'junction');
+    const L = link.replaceAll('\\', '/');
+    refused(DIARY, 'Bash', { command: `truncate -s 0 ${L}/vault/Registro/*.md` });
+    refused(TRASH, 'Bash', { command: `rm ${L}/trash/nota-1/*.md` });
   });
 
   test('a PowerShell command does not change it', () => {
