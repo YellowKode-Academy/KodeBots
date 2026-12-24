@@ -8,11 +8,9 @@ KodeBots is a local web page that talks to the **Claude Code already installed a
 
 Open source, free, MIT license. Your data stays on your computer. The interface comes in English (default), Spanish and Brazilian Portuguese: switch in **Settings → KodeBots language** or on the first step of the guide.
 
-<p align="center">
-  <a href="docs/media/kodebots-demo.mp4"><img src="docs/media/kodebots-demo-poster.jpg" alt="KodeBots demo video: the owner of a small bakery hands real work to a team of bots" width="820"></a>
-</p>
+https://github.com/user-attachments/assets/e3336818-af4b-4718-bc28-f61d5616abd8
 
-**[▶ Watch the demo](docs/media/kodebots-demo.mp4)** (73 seconds, with sound, narration in English).
+The demo has 73 seconds, with sound and narration in English. If the video does not show above, [open the video file](docs/media/kodebots-demo.mp4).
 
 The tasks in the video are real: each one ran on a real Claude Code, and the label on screen says how much each wait was sped up. A bot builds a small browser game, the coordinator splits a product launch between two bots, a weekly report comes out of the notes, a bot records a narrated video with the voice of the Local studio, and the owner answers the access requests. The company, Aurora Bakery, is made up, and so are its numbers; the narrator is a generated voice, the music and the sound effects were generated too, and the three pictures the bot turns into a video were drawn for the demo.
 
