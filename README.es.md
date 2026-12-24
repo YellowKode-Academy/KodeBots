@@ -1,0 +1,106 @@
+# KodeBots
+
+[English](README.md) · **Español** · [Português](README.pt-BR.md)
+
+Una oficina de bots para empresas de una sola persona. Tú eres el dueño y los bots son el equipo: cada uno tiene su función, sus reglas, sus conexiones y su carpeta. Tú pides, ellos trabajan a la vista y tú revisas el resultado.
+
+KodeBots es una página local que habla con el **Claude Code que ya está instalado y con sesión iniciada en tu computadora**. No inicia sesión por ti, no guarda tu cuenta y no modifica Claude Code: solo lo ejecuta en modo sin pantalla (`claude -p`) con los permisos que elegiste.
+
+Código abierto, gratis, licencia MIT. Tus datos se quedan en tu computadora. La interfaz está en inglés (por defecto), español y portugués de Brasil: cámbiala en **Ajustes → Idioma de KodeBots** o en el primer paso de la guía.
+
+## Qué necesitas tener instalado
+
+| Programa | Para qué | Sin él |
+|---|---|---|
+| [Node.js 20 o más nuevo](https://nodejs.org/) | ejecuta KodeBots y las conexiones locales | KodeBots no abre |
+| [Claude Code](https://code.claude.com/docs/en/setup), con tu cuenta iniciada | es quien realiza las tareas de los bots | KodeBots abre, pero ningún bot trabaja |
+
+Opcionales. KodeBots funciona sin ellos y muestra en **Ajustes → Computadora** qué falta y qué deja de funcionar:
+
+| Programa | Para qué |
+|---|---|
+| [Git](https://git-scm.com/downloads) | guardar versiones del trabajo de los bots |
+| [uv](https://docs.astral.sh/uv/getting-started/installation/) | la voz y la transcripción del Estudio local, y conexiones escritas en Python |
+| [pnpm](https://pnpm.io/installation) | los proyectos de código reutilizan dependencias en vez de descargarlas otra vez |
+| [FFmpeg](https://ffmpeg.org/download.html) | el video del Estudio local (unir imágenes y narración) |
+| [Ollama](https://ollama.com/download) | la lectura de imágenes del Estudio local y la búsqueda por significado en las notas, hechas solo en tu computadora |
+
+### Estudio local
+
+KodeBots trae una conexión propia para voz (Kokoro), transcripción (Whisper), lectura de imágenes (un modelo pequeño de visión en Ollama) y video (FFmpeg). Todo funciona en tu computadora: sin cuenta, sin pagar y sin enviar nada afuera. Abre **Conexiones → Estudio local**, haz clic en **Preparar** junto a lo que quieras usar (la voz descarga cerca de 400 MB, la transcripción cerca de 590 MB y el modelo de imágenes cerca de 3,4 GB, una sola vez) y luego en **Ponerlo a disposición de los bots**. En una tarea, escribe `@estudio` para pedir una narración, una transcripción, la descripción de una imagen o un video.
+
+Si prefieres no instalar nada, la conexión **ElevenLabs** del catálogo hace narración con voz en su nube.
+
+## Cómo ejecutarlo
+
+```bash
+git clone https://github.com/YellowKode-Academy/KodeBots.git
+cd KodeBots
+npm install
+npm run dev
+```
+
+Abre http://127.0.0.1:5179. La primera vez KodeBots crea cuatro bots (Maestro, que coordina, Lupa, Tinta y Byte), un paquete de habilidades de negocio y muestra una guía de dos minutos por las pantallas.
+
+Para usarlo como una aplicación, sin las herramientas de desarrollo:
+
+```bash
+npm run build:app   # una vez, y de nuevo después de cada actualización
+npm start           # abre KodeBots en una ventana propia
+npm run shortcut    # opcional: pone un icono de KodeBots en tu Escritorio
+```
+
+`npm start` usa Edge o Chrome para la ventana cuando alguno está instalado, y tu navegador habitual en caso contrario. El icono va al Escritorio en Windows y macOS y al menú de aplicaciones en Linux.
+
+Mantén Claude Code actualizado (`claude update`). Las versiones antiguas no aceptan los modelos más nuevos; la campana de avisos de KodeBots te dice cuando hay una versión nueva.
+
+## Qué hace
+
+- **Oficina**: los bots aparecen trabajando, pensando, conversando y pidiendo ayuda.
+- **Empezar por un objetivo**: elige lo que quieres (video corto, campaña, app, propuesta, investigación de dolores del cliente, la semana de tu negocio, una decisión difícil, ordenar el desorden), responde pocas preguntas y los bots siguen un plan por etapas.
+- **Bots**: crea un bot describiendo lo que debe hacer; Claude Code propone la personalidad, las reglas y los ayudantes.
+- **Compartir un bot**: Exportar guarda un bot en un archivo con sus instrucciones, ayudantes y pruebas; Importar un bot muestra las instrucciones para que las leas antes de que entre. La memoria, las conversaciones, los permisos, las conexiones y las credenciales nunca van en el archivo, y un bot importado empieza sin conexiones y con la autonomía predeterminada.
+- **Coordinador**: un bot recibe el pedido y reparte el trabajo entre los demás, en paralelo.
+- **Clones**: un bot puede dividirse en copias para una tarea; lo que las copias aprenden pasa por un revisor adversario antes de convertirse en memoria.
+- **Rutinas**: trabajo que se repite solo. Elige el bot, qué hace y cuándo (todos los días, de lunes a viernes, una vez por semana, una vez al mes); el resultado queda en el Historial como cualquier tarea. Las rutinas funcionan mientras KodeBots está abierto en la computadora, y una que se perdió con él cerrado se puede hacer una vez al abrirlo.
+- **Proyectos**: propuesta, tablero de tareas (kanban) con fechas límite, "Hacer en orden" para ejecutar las etapas una tras otra, y las entregas.
+- **Cuaderno**: las notas de la empresa en archivos Markdown comunes, con `[[enlaces entre notas]]`, búsqueda y edición lado a lado. Cuando un bot u otro programa cambia una nota abierta, se actualiza en pantalla.
+- **Conexiones**: catálogo de servidores MCP oficiales, con permiso por herramienta.
+- **Permisos y automatizaciones**: cada herramienta en Automático, Permitida o Bloqueada; automatizaciones (hooks) listas para bloquear comandos peligrosos, proteger archivos, hacer copias de seguridad y llevar un registro.
+- **Habilidades**: las recetas de la empresa y las de tu perfil de Claude Code, llamadas con `/` en el campo de tarea.
+- **Uso y costo**: cuánto gastó cada bot y cada modelo, límite diario, límite por bot y tope por tarea.
+- **Pruebas**: para cada bot, algunos pedidos de ejemplo y lo que una buena respuesta debe tener. Ejecútalas antes y después de cambiar las instrucciones del bot para ver si mejoró o empeoró.
+- **Aprobar por el celular**: actívalo en Ajustes → Computadora, apunta la cámara del celular al código y responde desde el celular lo que piden los bots, en la misma red Wi-Fi. Un pedido también sobrevive a cerrar y volver a abrir la página.
+- **Papelera**: lo que tú o un bot eliminan va a la papelera; Ajustes → Papelera devuelve bots, proyectos, notas, tareas, conversaciones, conexiones y rutinas.
+- **Avisos**: versión nueva de Claude Code, tareas esperándote, límite casi agotado, programas que faltan.
+
+## Cómo gasta menos y acierta más
+
+- **Tarea pequeña, modelo pequeño**: con el modelo "Automático económico", reglas simples (sin llamar a la IA) envían cada tarea a Haiku, Sonnet u Opus.
+- **Memoria por búsqueda de palabras (BM25)**: antes de una tarea nueva, los pasajes más relevantes de las notas de la empresa entran en el pedido. Funciona en local y no gasta tokens. En Ajustes hay una prueba que mide Recall@K, MRR y Precision@K.
+- **Búsqueda por significado (opcional)**: con Ollama instalado, haz clic en Preparar en Ajustes → Modelo y empresa para descargar un modelo pequeño (unos 620 MB, una sola vez). Desde entonces una nota se encuentra aunque no comparta ninguna palabra con la pregunta, y las dos búsquedas se combinan. Funciona en tu computadora y no gasta tokens.
+- **Revisor (LLM as a judge)**: al terminar una tarea del tablero, una regla en código confirma que el archivo pedido existe y el modelo pequeño compara el pedido con la entrega, leyendo los archivos guardados. Con "Aprobar solo" activado, lo que el revisor aprueba va directo a Terminado y tú solo miras lo que marcó.
+- **Modelo de reserva**: si el modelo elegido está saturado, la tarea continúa en otro.
+- **Rastro**: cada ejecución registra modelo, tokens, costo equivalente, tiempo, fallo y herramientas usadas.
+- **Aprobación humana y mínimo privilegio**: cada bot solo tiene las conexiones que marcaste; las acciones rechazadas se convierten en un pedido de acceso.
+
+## Dónde están los datos
+
+Todo está en `~/.kodebots` (cámbialo con la variable `KODEBOTS_HOME`): bots, conversaciones, proyectos, notas de la empresa en archivos Markdown comunes, registro de uso y papelera. Nada se envía a servidores de KodeBots, porque no existen. La única consulta externa que KodeBots hace por su cuenta es preguntar al registro público de npm cuál es la versión más reciente de Claude Code. Los modelos del Estudio local y de la búsqueda por significado solo se descargan cuando haces clic en Preparar.
+
+Las credenciales de las conexiones (tokens, llaves) se guardan cifradas (AES-256-GCM). En Windows la llave está protegida por tu cuenta de Windows, así que el archivo no sirve en otra cuenta ni en otra computadora; en macOS y Linux la llave es un archivo que solo tu usuario puede leer. Ningún bot puede leer la llave, y una credencial que aparezca en lo que dice un bot se oculta antes de llegar a la pantalla, al historial o al registro.
+
+## Límites conocidos
+
+- Probado principalmente en Windows 11.
+- Las conexiones que piden iniciar sesión en el navegador (OAuth) dependen del inicio de sesión hecho por el propio Claude Code.
+- El aislamiento de comandos (sandbox) de Claude Code no existe en Windows nativo.
+- En macOS y Linux la llave de la bóveda de credenciales es un archivo que solo tu usuario puede leer; todavía no se usa el llavero del sistema.
+- Aprobar por el celular funciona dentro de tu red, por http simple: úsalo en una red en la que confíes.
+- Las reglas que mantienen a un bot lejos de los archivos que no debe tocar son revisiones de cada comando. Sin un sandbox reducen el riesgo, no lo eliminan.
+- La aplicación (`npm start`) y el icono se probaron en Windows; las formas de macOS y Linux siguen el formato documentado de cada sistema y todavía necesitan que alguien las pruebe.
+- Los objetivos guiados entregan guiones, textos, planes y prototipos. Producir el archivo de video o de audio depende de una herramienta conectada.
+
+## Contribuir
+
+Lee [CLAUDE.md](CLAUDE.md): explica el propósito, la arquitectura y las reglas del proyecto, para personas y para Claude Code. Las habilidades en [.claude/skills](.claude/skills) muestran cómo probar y cómo añadir una conexión. Los textos nuevos de pantalla entran como `t('texto em português')` con su traducción en `src/locales`; `npm run i18n` lista lo que aún no tiene traducción (ese script necesita Node.js 22.6 o más nuevo). `npm test` ejecuta la suite automatizada, que usa un Claude Code falso y una carpeta de datos temporal: no gasta tokens y nunca toca tus datos.

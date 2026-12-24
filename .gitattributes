@@ -1,0 +1,6 @@
+# The same bytes on every system: scripts run by sh must keep LF, launchers for cmd.exe keep CRLF.
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.png binary
+*.ico binary

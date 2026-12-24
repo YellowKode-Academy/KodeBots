@@ -1,0 +1,36 @@
+{
+  "name": "kodebots",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "build:app": "tsc --noEmit && node scripts/build-app.mjs",
+    "start": "node bin/kodebots.mjs",
+    "shortcut": "node scripts/make-shortcut.mjs",
+    "preview": "vite preview",
+    "i18n": "node --experimental-strip-types scripts/check-i18n.mjs",
+    "test": "node --test --test-force-exit \"tests/**/*.test.mjs\""
+  },
+  "dependencies": {
+    "@fontsource-variable/nunito": "^5.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^5.5.0",
+    "vite": "^6.0.0"
+  },
+  "bin": {
+    "kodebots": "bin/kodebots.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/YellowKode-Academy/KodeBots.git"
+  },
+  "homepage": "https://github.com/YellowKode-Academy/KodeBots#readme",
+  "bugs": {
+    "url": "https://github.com/YellowKode-Academy/KodeBots/issues"
+  }
+}

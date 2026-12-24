@@ -1,0 +1,2 @@
+#!/bin/sh
+exec "${KB_FAKE_NODE:-node}" "$(dirname "$0")/fake-mcp.mjs" "$@"

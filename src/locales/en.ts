@@ -1,0 +1,14 @@
+import type { Dict } from '../../shared/i18n';
+import shell from './en/shell';
+import bots from './en/bots';
+import settings from './en/settings';
+import work from './en/work';
+import connections from './en/connections';
+import modes from './en/modes';
+import tour from './en/tour';
+import extras from './en/extras';
+import routines from './en/routines';
+
+const all: Dict = { ...shell, ...bots, ...settings, ...work, ...connections, ...modes, ...tour, ...extras, ...routines, };
+
+export default all;

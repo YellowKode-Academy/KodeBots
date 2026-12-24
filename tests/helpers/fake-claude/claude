@@ -1,0 +1,3 @@
+#!/bin/sh
+# Fake Claude Code for the API tests. Never calls a model.
+exec "${KB_FAKE_NODE:-node}" "$(dirname "$0")/fake-claude.mjs" "$@"

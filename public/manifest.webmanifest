@@ -1,0 +1,14 @@
+{
+  "name": "KodeBots",
+  "short_name": "KodeBots",
+  "description": "A visual office of bots for one-person companies, on top of your own Claude Code.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f4f2fb",
+  "theme_color": "#6b4eff",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

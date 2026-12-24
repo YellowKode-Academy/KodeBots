@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='10' fill='%236b4eff'/%3E%3Crect x='9' y='11' width='5' height='10' rx='2.5' fill='white'/%3E%3Crect x='18' y='11' width='5' height='10' rx='2.5' fill='white'/%3E%3C/svg%3E" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#6b4eff" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <title>KodeBots</title>
+  </head>
+  <body>
+    <div id="app">
+      <nav class="rail">
+        <div class="brand-mark" aria-hidden="true"><i></i><i></i></div>
+        <button data-t data-view="office" class="on"><span>🏢</span>Escritório</button>
+        <button data-t data-view="projects"><span>📁</span>Projetos</button>
+        <button data-t data-view="routines"><span>⏰</span>Rotinas</button>
+        <button data-t data-view="notes"><span>📝</span>Caderno</button>
+        <button data-t data-view="history"><span>🕘</span>Histórico</button>
+        <button data-t data-view="bots"><span>🤖</span>Bots</button>
+        <button data-t data-view="mcps"><span>🔌</span>Conexões</button>
+        <button data-t data-view="usage"><span>📊</span>Uso</button>
+        <button data-t data-view="settings"><span>⚙️</span>Ajustes</button>
+        <div class="rail-end">
+          <button id="guide" data-t title="Rever o guia das telas"><span>❓</span>Guia</button>
+          <button id="fullscreen" data-t title="Tela cheia (F11)"><span>⛶</span>Tela cheia</button>
+        </div>
+      </nav>
+
+      <div class="shell">
+        <header class="top">
+          <div class="brand">
+            <span class="brand-name">KodeBots</span>
+          </div>
+          <div class="top-right">
+            <button id="approval-pill" class="pill waiting" type="button" hidden></button>
+            <button id="bell" data-t class="pill bell" type="button" title="Avisos">🔔<span id="bell-count" hidden>0</span></button>
+            <button id="cc-status" class="pill" type="button"><span class="dot"></span><span id="cc-text" data-t>verificando…</span></button>
+            <div class="budget" role="button" tabindex="0">
+              <div class="budget-label">
+                <span data-t>Limite de hoje</span>
+                <strong id="budget-text">0% usado</strong>
+              </div>
+              <div class="budget-bar"><div id="budget-fill"></div></div>
+            </div>
+          </div>
+        </header>
+
+        <div id="notice-panel" hidden></div>
+        <div id="notice-float"></div>
+
+        <main id="office">
+          <section id="stage">
+            <canvas id="canvas"></canvas>
+            <div id="overlay"></div>
+            <div id="bot-card" hidden></div>
+            <div id="ask-wrap">
+              <div id="ask-context"></div>
+              <form id="ask" autocomplete="off">
+                <select id="ask-bot" data-t title="Quem recebe a tarefa"></select>
+                <select id="ask-project" data-t title="Projeto em que a tarefa entra"></select>
+                <textarea id="ask-input" data-t rows="1" placeholder="O que você precisa?   @ conexões   / skills"></textarea>
+                <button id="ask-btn" data-t type="submit">Delegar</button>
+                <button id="demo-btn" data-t type="button" title="Roteiro simulado de trabalho em equipe, sem gastar tokens">Ver demo</button>
+              </form>
+            </div>
+          </section>
+
+          <aside id="side">
+            <div id="approvals"></div>
+            <h2 data-t>Atividade</h2>
+            <ol id="feed">
+              <li class="empty" data-t>Nada acontecendo. Escolha um bot, escreva o que precisa e clique em Delegar.</li>
+            </ol>
+          </aside>
+        </main>
+
+        <main id="page" hidden></main>
+      </div>
+    </div>
+
+    <dialog id="onboard">
+      <div class="onboard-body">
+        <h1 data-t>Falta o Claude Code</h1>
+        <p data-t>
+          O KodeBots não faz login nem guarda senha. Ele usa o Claude Code que já está instalado e
+          logado neste computador, exatamente como a Anthropic distribui.
+        </p>
+        <ol>
+          <li data-t>
+            Instale o Claude Code pela página oficial:
+            <a href="https://claude.com/product/claude-code" target="_blank" rel="noreferrer">claude.com/product/claude-code</a>
+          </li>
+          <li data-t>
+            Abra-o uma vez e entre com a sua conta (assinatura ou chave de API):
+            <a href="https://code.claude.com/docs/en/quickstart" target="_blank" rel="noreferrer" data-t>guia de início rápido</a>
+          </li>
+          <li data-t>Volte aqui e clique em verificar de novo.</li>
+        </ol>
+        <form method="dialog" class="onboard-actions">
+          <button class="primary" data-t value="retry">Verificar de novo</button>
+          <button data-t value="close">Fechar</button>
+        </form>
+      </div>
+    </dialog>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
