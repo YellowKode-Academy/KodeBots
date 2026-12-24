@@ -8,6 +8,22 @@ KodeBots es una página local que habla con el **Claude Code que ya está instal
 
 Código abierto, gratis, licencia MIT. Tus datos se quedan en tu computadora. La interfaz está en inglés (por defecto), español y portugués de Brasil: cámbiala en **Ajustes → Idioma de KodeBots** o en el primer paso de la guía.
 
+<p align="center">
+  <a href="docs/media/kodebots-demo.mp4"><img src="docs/media/kodebots-demo-poster.jpg" alt="Video de demostración de KodeBots: la dueña de una panadería pequeña reparte trabajo real entre un equipo de bots" width="820"></a>
+</p>
+
+**[▶ Ver la demostración](docs/media/kodebots-demo.mp4)** (80 segundos, con sonido, narración en inglés).
+
+Las tareas del video son reales: cada una corrió en un Claude Code de verdad, y la etiqueta en pantalla dice cuánto se aceleró cada espera. Un bot construye un juego pequeño para el navegador, el coordinador reparte un lanzamiento entre dos bots, un informe semanal sale de las notas, un bot graba un video narrado con la voz del Estudio local, y la dueña responde los pedidos de acceso. La empresa, Aurora Bakery, es inventada, y sus números también; la narradora es una voz generada, y las tres imágenes que el bot convierte en video se dibujaron para la demostración.
+
+<p align="center"><img src="docs/media/kodebots-team.gif" alt="El coordinador entrega el trabajo a dos bots, y cada uno empieza a trabajar en su mesa" width="720"></p>
+
+| | |
+|---|---|
+| <img src="docs/screenshots/office.webp" alt="La oficina, con un bot respondiendo"><br>**Oficina.** Tú pides, el bot trabaja donde lo puedes ver, y la respuesta queda en la lista de actividad. | <img src="docs/screenshots/approval.webp" alt="Un bot pidiendo acceso a la dueña"><br>**Tú decides.** Un bot que necesita un acceso nuevo se detiene y pregunta. Apruebas o niegas. |
+| <img src="docs/screenshots/notebook.webp" alt="Un informe semanal escrito por un bot, en el cuaderno"><br>**Cuaderno.** Las notas de la empresa, en Markdown. Los bots leen y escriben ahí, y tú también. | <img src="docs/screenshots/routines.webp" alt="Cuatro rutinas con sus horarios"><br>**Rutinas.** Trabajo que se repite solo, a la hora que elegiste. |
+| <img src="docs/screenshots/bots.webp" alt="Los cuatro bots iniciales"><br>**Bots.** Cada uno con un trabajo, instrucciones, conexiones y una carpeta propia. | <img src="docs/screenshots/connections.webp" alt="La pantalla de conexiones con el Estudio local"><br>**Conexiones.** Las herramientas que tu empresa ya usa, y un estudio de voz y video en tu computadora. |
+
 ## Qué necesitas tener instalado
 
 | Programa | Para qué | Sin él |

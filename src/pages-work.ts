@@ -1,7 +1,7 @@
 import { api, type SessionInfo, type Task, type TaskStatus } from './api';
 import { dayKey, h, toast } from './dom';
 import { localeTag, t } from './i18n';
-import { renderMd } from './md';
+import { plainMd, renderMd } from './md';
 
 function copyButton(text: string) {
   const b = h('button.copy', { type: 'button' }, t('Copiar'));
@@ -95,7 +95,7 @@ function sessionRow(ctx: Ctx, s: SessionInfo) {
         'span.muted',
         [s.botName, s.team ? t('com a equipe') : '', project ? t('projeto {name}', { name: project.name }) : '', when(s.updated), s.turns === 1 ? t('1 pedido') : t('{n} pedidos', { n: s.turns }), tokens(s.tokens)].filter(Boolean).join(' · '),
       ),
-      s.last ? h('span.preview-line', s.last) : null,
+      s.last ? h('span.preview-line', plainMd(s.last)) : null,
     ),
   );
 }

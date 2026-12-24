@@ -212,9 +212,9 @@ describe('leaving', () => {
     const s = startServer({ env: { KODEBOTS_OLLAMA_URL: 'http://127.0.0.1:9' } });
     try {
       await s.initialize();
-      // status takes a moment (it looks for programs), long enough for the second line to arrive.
-      s.raw('{"jsonrpc":"2.0","id":"dup","method":"tools/call","params":{"name":"status","arguments":{}}}');
-      s.raw('{"jsonrpc":"2.0","id":"dup","method":"ping"}');
+      // Both lines in one write, so the second one is read while the first is still being answered,
+      // however fast this computer finds (or does not find) the programs.
+      s.raw('{"jsonrpc":"2.0","id":"dup","method":"tools/call","params":{"name":"status","arguments":{}}}\n{"jsonrpc":"2.0","id":"dup","method":"ping"}');
       const refused = await s.next((m) => m.id === 'dup' && m.error);
       assert.equal(refused.error.code, -32600);
     } finally {

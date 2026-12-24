@@ -8,6 +8,22 @@ KodeBots is a local web page that talks to the **Claude Code already installed a
 
 Open source, free, MIT license. Your data stays on your computer. The interface comes in English (default), Spanish and Brazilian Portuguese: switch in **Settings → KodeBots language** or on the first step of the guide.
 
+<p align="center">
+  <a href="docs/media/kodebots-demo.mp4"><img src="docs/media/kodebots-demo-poster.jpg" alt="KodeBots demo video: the owner of a small bakery hands real work to a team of bots" width="820"></a>
+</p>
+
+**[▶ Watch the demo](docs/media/kodebots-demo.mp4)** (80 seconds, with sound, narration in English).
+
+The tasks in the video are real: each one ran on a real Claude Code, and the label on screen says how much each wait was sped up. A bot builds a small browser game, the coordinator splits a product launch between two bots, a weekly report comes out of the notes, a bot records a narrated video with the voice of the Local studio, and the owner answers the access requests. The company, Aurora Bakery, is made up, and so are its numbers; the narrator is a generated voice, and the three pictures the bot turns into a video were drawn for the demo.
+
+<p align="center"><img src="docs/media/kodebots-team.gif" alt="The coordinator hands the work to two bots, and each one starts working at its desk" width="720"></p>
+
+| | |
+|---|---|
+| <img src="docs/screenshots/office.webp" alt="The office, with a bot answering"><br>**Office.** You ask, the bot works where you can see it, and the answer stays in the activity list. | <img src="docs/screenshots/approval.webp" alt="A bot asking the owner for access"><br>**You decide.** A bot that needs a new access stops and asks. Approve or deny. |
+| <img src="docs/screenshots/notebook.webp" alt="A weekly report written by a bot, in the notebook"><br>**Notebook.** The company notes, in Markdown. The bots read and write there, and so do you. | <img src="docs/screenshots/routines.webp" alt="Four routines with their schedules"><br>**Routines.** Work that repeats by itself, at the time you chose. |
+| <img src="docs/screenshots/bots.webp" alt="The four starter bots"><br>**Bots.** Each one with a job, instructions, connections and a folder of its own. | <img src="docs/screenshots/connections.webp" alt="The connections screen with the Local studio"><br>**Connections.** The tools your company already uses, and a studio for voice and video on your computer. |
+
 ## What you need installed
 
 | Program | What for | Without it |

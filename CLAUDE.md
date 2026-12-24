@@ -90,6 +90,7 @@ O bot termina a resposta com um bloco cercado e o servidor age:
 - Em `String.replace`, nunca passar texto arbitrário como substituição (os padrões `$&`, `` $` `` e `$'` são interpretados); cortar e juntar por índice.
 - **O dia é o do relógio do dono**: uso do dia, limite diário e prazo de tarefa usam `dayOf` (servidor) e `dayKey` (tela), nunca `toISOString().slice(0, 10)`, que vira o dia às 21h no Brasil.
 - **Pedido ao dono aparece em qualquer tela**: os cartões de aprovação ficam no Escritório; o aviso no alto (`ui.onApprovals`) leva até eles.
+- **Imagens e vídeo do repositório** (`docs/media`, `docs/screenshots`): só de uma pasta de dados de demonstração (`KODEBOTS_HOME`), com empresa e números inventados, e tarefas que rodaram de verdade. Nunca da pasta real de alguém, e cada imagem e cada trecho de vídeo é conferido antes de entrar.
 - Comentários de código em inglês, curtos, dizendo o porquê.
 
 ## O que ainda falta

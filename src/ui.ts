@@ -1,7 +1,7 @@
 import type { BotDef } from './bot';
 import { h, sleep } from './dom';
 import { localeTag, t } from './i18n';
-import { renderMd } from './md';
+import { plainMd, renderMd } from './md';
 import type { Stage } from './stage';
 
 interface LogOpts {
@@ -91,7 +91,9 @@ export class OfficeUI {
 
   /** Shows a speech bubble with a typewriter effect; resolves when it has been read or replaced. */
   async say(def: BotDef, full: string): Promise<void> {
-    const text = full.length > 190 ? full.slice(0, 187).trimEnd() + '…' : full;
+    // A bubble is plain speech: the marks of the formatted answer would show as stray symbols.
+    const spoken = plainMd(full);
+    const text = spoken.length > 190 ? spoken.slice(0, 187).trimEnd() + '…' : spoken;
     this.bubbles.get(def.id)?.node.remove();
     const p = h('p');
     const node = h('div.bubble', { style: { '--c': def.dark } }, p);
@@ -136,7 +138,8 @@ export class OfficeUI {
       'li',
       { className: `entry ${opts.kind ?? ''}`, style: { '--c': def?.color ?? '#6b4eff' } },
       h('div.entry-head', h('strong', who), h('time', time)),
-      opts.answer ? renderMd(text) : h('p', { className: opts.long ? 'long' : '' }, text),
+      // What a bot says along the way is formatted text too: shown plain, its marks would be stray symbols.
+      opts.answer || opts.kind === 'say' ? renderMd(text) : h('p', { className: opts.long ? 'long' : '' }, text),
       opts.answer ? h('div.entry-foot', copy) : null,
       opts.tokens && opts.simulated ? h('span.tokens', t('{n} tokens (simulado)', { n: opts.tokens.toLocaleString(localeTag()) })) : null,
     );

@@ -77,6 +77,8 @@ const dict: Dict = {
   'pesquisando na web': 'buscando en la web',
   'abrindo uma página': 'abriendo una página',
   'organizando as tarefas': 'organizando las tareas',
+  'escolhendo a ferramenta': 'eligiendo la herramienta',
+  'seguindo um passo a passo': 'siguiendo un paso a paso',
   'usando {name}': 'usando {name}',
   'uma conexão': 'una conexión',
   'começando': 'empezando',
@@ -137,8 +139,10 @@ const dict: Dict = {
   'erro': 'error',
   'erro {status}': 'error {status}',
   '(sem texto de resposta)': '(sin texto de respuesta)',
-  '{n} ação(ões) recusada(s) pelas permissões. Veja o pedido de acesso acima, ou ajuste em Ajustes → Permissões.':
-    '{n} acción(es) rechazada(s) por los permisos. Mira el pedido de acceso arriba, o ajústalo en Ajustes → Permisos.',
+  'Uma ação foi recusada pelas permissões. Veja o pedido de acesso acima, ou ajuste em Ajustes → Permissões.':
+    'Una acción fue rechazada por los permisos. Mira el pedido de acceso arriba, o ajústalo en Ajustes → Permisos.',
+  '{n} ações foram recusadas pelas permissões. Veja o pedido de acesso acima, ou ajuste em Ajustes → Permissões.':
+    '{n} acciones fueron rechazadas por los permisos. Mira el pedido de acceso arriba, o ajústalo en Ajustes → Permisos.',
   'passou para {name}: {task}': 'le pasó a {name}: {task}',
   'devolveu para {name}: {text}': 'le devolvió a {name}: {text}',
   'Pronto, aqui está.': 'Listo, aquí está.',
@@ -168,7 +172,8 @@ const dict: Dict = {
   '{pct}% usado': '{pct}% usado',
   'Os bots usaram {used} de {cap} tokens hoje (tokens são a medida de quanto o Claude leu e escreveu). Clique para ver o uso por bot e mudar o limite.':
     'Los bots usaron {used} de {cap} tokens hoy (los tokens miden cuánto leyó y escribió Claude). Haz clic para ver el uso por bot y cambiar el límite.',
-  '✋ {n} pedido(s) esperando você': '✋ {n} pedido(s) esperándote',
+  '✋ 1 pedido esperando você': '✋ 1 pedido te espera',
+  '✋ {n} pedidos esperando você': '✋ {n} pedidos te esperan',
   '{name} precisa da sua aprovação. Clique no aviso no alto da tela para responder.': '{name} necesita tu aprobación. Haz clic en el aviso en la parte superior de la pantalla para responder.',
   '{name} precisa da sua aprovação': '{name} necesita tu aprobación',
   'Aprovar': 'Aprobar',

@@ -294,7 +294,12 @@ const TOOL_LABEL: Record<string, string> = {
   WebSearch: t('pesquisando na web'),
   WebFetch: t('abrindo uma página'),
   TodoWrite: t('organizando as tarefas'),
+  ToolSearch: t('escolhendo a ferramenta'),
+  Skill: t('seguindo um passo a passo'),
 };
+
+// Tools whose detail is only internal names: the line says what the bot is doing and stops there.
+const QUIET_DETAIL = new Set(['ToolSearch']);
 
 function toolLabel(name: string) {
   if (name.startsWith('mcp__')) {
@@ -626,7 +631,7 @@ async function delegate(id: string, task: string, opts: JobOpts = {}): Promise<b
       if (lastSay && ev.result && same(ev.result, lastSay.text)) lastSay.node?.remove();
       ui.log(lead.def, ev.result || t('(sem texto de resposta)'), { kind: ev.ok ? 'result' : 'denied', tokens: ev.tokens, long: true, answer: ev.ok });
       success = ev.ok;
-      if (ev.denials) ui.log(null, t('{n} ação(ões) recusada(s) pelas permissões. Veja o pedido de acesso acima, ou ajuste em Ajustes → Permissões.', { n: ev.denials }), { kind: 'denied' });
+      if (ev.denials) ui.log(null, ev.denials === 1 ? t('Uma ação foi recusada pelas permissões. Veja o pedido de acesso acima, ou ajuste em Ajustes → Permissões.') : t('{n} ações foram recusadas pelas permissões. Veja o pedido de acesso acima, ou ajuste em Ajustes → Permissões.', { n: ev.denials }), { kind: 'denied' });
       return;
     }
     if (ev.t === 'handoff') {
@@ -669,7 +674,7 @@ async function delegate(id: string, task: string, opts: JobOpts = {}): Promise<b
     }
     else if (ev.t === 'tool') {
       director.work(ev.bot, toolLabel(ev.name), 'work');
-      ui.log(bot.def, ev.detail ? `${toolLabel(ev.name)}: ${ev.detail}` : toolLabel(ev.name), { kind: 'tool' });
+      ui.log(bot.def, ev.detail && !QUIET_DETAIL.has(ev.name) ? `${toolLabel(ev.name)}: ${ev.detail}` : toolLabel(ev.name), { kind: 'tool' });
     } else if (ev.t === 'helper') {
       if (ev.on) {
         bot.helpers = [...bot.helpers, ev.name];
@@ -839,7 +844,7 @@ ui.onBudgetClick = () => go('usage');
 ui.onApprovals = (waiting, from) => {
   const pill = $('approval-pill');
   pill.hidden = !waiting;
-  pill.textContent = t('✋ {n} pedido(s) esperando você', { n: waiting });
+  pill.textContent = waiting === 1 ? t('✋ 1 pedido esperando você') : t('✋ {n} pedidos esperando você', { n: waiting });
   if (from && office.hidden) toast(t('{name} precisa da sua aprovação. Clique no aviso no alto da tela para responder.', { name: from }));
 };
 $('approval-pill').addEventListener('click', () => go('office'));

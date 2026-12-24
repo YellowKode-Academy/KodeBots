@@ -77,6 +77,8 @@ const dict: Dict = {
   'pesquisando na web': 'searching the web',
   'abrindo uma página': 'opening a page',
   'organizando as tarefas': 'organizing the tasks',
+  'escolhendo a ferramenta': 'choosing the right tool',
+  'seguindo um passo a passo': 'following a step-by-step guide',
   'usando {name}': 'using {name}',
   'uma conexão': 'a connection',
   'começando': 'starting',
@@ -137,8 +139,10 @@ const dict: Dict = {
   'erro': 'error',
   'erro {status}': 'error {status}',
   '(sem texto de resposta)': '(no answer text)',
-  '{n} ação(ões) recusada(s) pelas permissões. Veja o pedido de acesso acima, ou ajuste em Ajustes → Permissões.':
-    '{n} action(s) refused by the permissions. See the access request above, or adjust it in Settings → Permissions.',
+  'Uma ação foi recusada pelas permissões. Veja o pedido de acesso acima, ou ajuste em Ajustes → Permissões.':
+    'One action was refused by the permissions. See the access request above, or adjust it in Settings → Permissions.',
+  '{n} ações foram recusadas pelas permissões. Veja o pedido de acesso acima, ou ajuste em Ajustes → Permissões.':
+    '{n} actions were refused by the permissions. See the access request above, or adjust it in Settings → Permissions.',
   'passou para {name}: {task}': 'handed off to {name}: {task}',
   'devolveu para {name}: {text}': 'reported back to {name}: {text}',
   'Pronto, aqui está.': 'Done, here it is.',
@@ -168,7 +172,8 @@ const dict: Dict = {
   '{pct}% usado': '{pct}% used',
   'Os bots usaram {used} de {cap} tokens hoje (tokens são a medida de quanto o Claude leu e escreveu). Clique para ver o uso por bot e mudar o limite.':
     'The bots have used {used} of {cap} tokens today (tokens measure how much Claude read and wrote). Click to see the usage per bot and change the limit.',
-  '✋ {n} pedido(s) esperando você': '✋ {n} request(s) waiting for you',
+  '✋ 1 pedido esperando você': '✋ 1 request waiting for you',
+  '✋ {n} pedidos esperando você': '✋ {n} requests waiting for you',
   '{name} precisa da sua aprovação. Clique no aviso no alto da tela para responder.': '{name} needs your approval. Click the notice at the top of the screen to answer.',
   '{name} precisa da sua aprovação': '{name} needs your approval',
   'Aprovar': 'Approve',

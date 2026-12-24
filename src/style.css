@@ -681,6 +681,12 @@ dialog::backdrop {
   box-shadow: 0 0 0 3px rgba(229, 72, 77, 0.2);
 }
 
+.entry.say .md {
+  font-weight: 500;
+  font-style: italic;
+  color: #4d4459;
+  max-height: 260px;
+}
 .entry p.long {
   white-space: pre-wrap;
   overflow-wrap: anywhere;

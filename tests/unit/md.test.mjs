@@ -8,10 +8,11 @@ import { FakeElement, installFakeDom } from './helpers/fake-dom.mjs';
 
 let app;
 let renderMd;
+let plainMd;
 before(async () => {
   installFakeDom();
   app = await startApp();
-  ({ renderMd } = await app.load('/src/md.ts'));
+  ({ renderMd, plainMd } = await app.load('/src/md.ts'));
 });
 after(() => app.close());
 
@@ -387,6 +388,33 @@ describe('big or hostile text does not freeze the screen', () => {
       const took = timed(line);
       t.diagnostic(`${what}: ${took} ms`);
       assert.ok(took < 1000, `${took} ms`);
+    });
+  }
+});
+
+describe('plain words, for speech bubbles and previews', () => {
+  test('the marks go away and the words stay, on one line', () => {
+    assert.equal(plainMd('Done! I built **croissant-catch.html** — a game.\n\n**What is inside:**\n- **Warm colors**: cream\n- A `score`'), 'Done! I built croissant-catch.html — a game. What is inside: Warm colors: cream A score');
+    assert.equal(plainMd('## Title\n> quoted\n1. first'), 'Title quoted 1. first');
+  });
+
+  test('a link keeps its words and loses its address; a code block is left out', () => {
+    assert.equal(plainMd('See [the page](https://example.com/a?b=1) and ![a picture](x.png).'), 'See the page and a picture.');
+    assert.equal(plainMd('Before\n```js\nconst a = 1;\n```\nAfter'), 'Before After');
+    assert.equal(plainMd('Before\n```js\nnever closed'), 'Before');
+  });
+
+  test('text without marks is left alone, and a star alone is not a mark', () => {
+    assert.equal(plainMd('Paris is the capital of France.'), 'Paris is the capital of France.');
+    assert.equal(plainMd('2 * 3 = 6 and snake_case stays'), '2 * 3 = 6 and snake_case stays');
+    assert.equal(plainMd(''), '');
+  });
+
+  for (const [what, text] of [['open brackets', '['.repeat(200_000)], ['backticks', '`'.repeat(200_000)], ['spaces', `a${' '.repeat(200_000)}b`]]) {
+    test(`a huge run of ${what} takes no time`, () => {
+      const start = Date.now();
+      plainMd(text);
+      assert.ok(Date.now() - start < 500);
     });
   }
 });

@@ -72,6 +72,19 @@ const DASHES = /^\|?\s*:?-{2,}:?\s*(?:\|\s*:?-{2,}:?\s*)*\|?$/;
 const COLUMNS = 40;
 const cells = (row: string) => row.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim());
 
+/** The words of a formatted text without its marks, on one line: for speech bubbles and short previews. */
+export function plainMd(source: string): string {
+  // Only the beginning is ever shown, and a bot can repeat a huge page: the work is bounded either way.
+  return source
+    .slice(0, 4000)
+    .replace(/```[\s\S]*?(```|$)/g, ' ')
+    .replace(/!?\[([^\]\n]{0,300})\]\([^)\n]{0,2000}\)/g, (_m, label: string) => label)
+    .replace(/^\s{0,3}(#{1,6}|[-*+]|>)\s+/gm, '')
+    .replace(/\*\*|__|`/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 /** Small Markdown renderer for proposals and answers: headings, lists, code blocks, paragraphs. */
 export function renderMd(source: string, opts: MdOpts = {}): HTMLElement {
   const root = h('div.md');
