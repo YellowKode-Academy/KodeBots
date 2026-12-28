@@ -165,6 +165,145 @@ describe('what a shipped team must have', () => {
   });
 });
 
+// Rules a person cannot be asked to remember, stated exactly so a contributor's file fails here and
+// not in a company. They check the form of the words. Whether the words are right is read by a
+// maintainer, in the three languages, before a team is merged (teams/README.md).
+describe('what the words of a shipped team must respect, in the three languages', () => {
+  const HEAD = { pt: { mission: 'Missão', limits: 'Limites' }, en: { mission: 'Mission', limits: 'Limits' }, es: { mission: 'Misión', limits: 'Límites' } };
+  /** The sentence every description carries, word for word: no team promises more than drafts. */
+  const DRAFTS = {
+    pt: 'Os bots só preparam rascunhos: enviar, publicar e pagar ficam com você.',
+    en: 'The bots only prepare drafts: sending, publishing and paying stay with you.',
+    es: 'Los bots solo preparan borradores: enviar, publicar y pagar quedan contigo.',
+  };
+  const NO_SEND = { pt: 'Não envie nada', en: 'Do not send anything', es: 'No envíes nada' };
+  const WITHOUT = { pt: 'Sem a conexão', en: 'Without the connection', es: 'Sin la conexión' };
+  const REFUSAL = { pt: /^(Não |Recusa)/, en: /^(Does not |Refuses)/, es: /^(No |Se niega)/ };
+  /** The verb for deleting is the one the screens use: "excluir", "delete", "eliminar". */
+  const OTHER_DELETE = { pt: /\bapag\w*/i, en: /\beras(e|es|ed|ing)\b/i, es: /\bborr(?!ador)\w*/i };
+  const BRITISH = /\b\w*(colour|neighbour|favour|behaviour|honour|organis(e|ed|es|ing|ation)|recognis|analys(e|ed|es|ing)\b|licence|centre|metre|cancell(ed|ing)|travell(ed|ing|er)|programme)\w*|\b(towards|whilst|learnt)\b/i;
+  const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  /** After a name, no letter: "Norte" is not found inside "Nortes". */
+  const named = (lead, name) => new RegExp(`${lead}${esc(name)}(?![\\p{L}])`, 'u');
+  /** A specialist cannot reach a colleague: only the coordinator divides work. */
+  const ASKS = {
+    pt: (n) => [
+      named('\\b(pede|peça|pedir|pergunta|pergunte|perguntar)\\b[^.;:\\n]{0,40}?\\b(ao|à)\\s+(colega\\s+)?', n),
+      named('\\b(passa|passe|passar|encaminha|encaminhe|encaminhar|manda|mande)\\b[^.;:\\n]{0,40}?\\b(ao|à|para o|para a)\\s+(colega\\s+)?', n),
+      named('\\b(confere|confira|conferir|combina|combine)\\s+com\\s+(o|a)\\s+', n),
+    ],
+    // "so the owner or the coordinator can ask Norte" is the right way to say it, so that form passes.
+    en: (n) => [named('(?<!\\b(?:can|may|could|to) )\\b(ask|asks|check with|checks with)\\s+', n), named('\\b(pass|passes|hand|hands|send|sends|forward|forwards)\\s+(it|this|them|that|the \\w+)\\s+(on |over )?to\\s+', n)],
+    es: (n) => [
+      named('\\b(pide|pídele|pedir|pregunta|pregúntale|preguntar)\\b[^.;:\\n]{0,40}?\\b(a|al)\\s+(colega\\s+)?', n),
+      named('\\b(pasa|pásalo|pásala|pásale|pasar|envía|envíalo|manda|deriva|derívalo)\\b[^.;:\\n]{0,40}?\\b(a|al|para)\\s+(colega\\s+)?', n),
+      named('\\b(revisa|confirma|verifica|comprueba|consulta)\\s+con\\s+', n),
+    ],
+  };
+  /** Words the app or the protocol already uses for something else. */
+  const RESERVED = ['delegar', 'clones', 'ajuda', 'dono', 'owner', 'dueno', 'voce', 'claude', 'kodebots', 'bot', 'empty', 'con', 'prn', 'aux', 'nul', ...STARTERS];
+  const fold = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  /** Every text of a file a person or a bot reads, with where it is. */
+  const texts = (file) => [
+    ['the description', file.team.description],
+    ...file.bots.flatMap((b) => [
+      [`${b.bot.name}: instructions`, b.soul],
+      ...b.bot.helpers.map((hp) => [`${b.bot.name}: helper ${hp.name}`, `${hp.name}\n${hp.description}\n${hp.prompt}`]),
+      ...b.proofs.map((p, i) => [`${b.bot.name}: proof ${i + 1}`, `${p.ask}\n${p.expect}`]),
+    ]),
+    ...file.routines.map((r) => [`routine ${r.name}`, `${r.name}\n${r.task}`]),
+  ];
+
+  for (const id of IDS) {
+    test(`${id}: bot names are one typed word, and not a word the app uses`, () => {
+      for (const locale of LOCALES) {
+        for (const b of raw(id, locale).bots) {
+          assert.match(b.bot.name, /^\p{Lu}\p{Ll}{2,11}$/u, `${id}/${locale}/${b.bot.name}: one word, a capital then small letters, 3 to 12 letters`);
+          assert.ok(!RESERVED.includes(fold(b.bot.name)), `${id}/${locale}/${b.bot.name}: a word the app already uses`);
+        }
+      }
+    });
+
+    test(`${id}: every bot starts with its mission, the job in the first sentence, and has its own limits`, () => {
+      for (const locale of LOCALES) {
+        for (const b of raw(id, locale).bots) {
+          const where = `${id}/${locale}/${b.bot.name}`;
+          const heads = [...b.soul.matchAll(/^## (.+)$/gm)].map((m) => m[1]);
+          assert.equal(heads[0], HEAD[locale].mission, `${where}: the first section is the mission`);
+          assert.ok(heads.includes(HEAD[locale].limits), `${where}: a section named ${HEAD[locale].limits}`);
+          // What the coordinator sees of each colleague is the first 220 characters of this paragraph.
+          const mission = new RegExp(`^## ${HEAD[locale].mission}\\n+([^\\n#][^\\n]*)`, 'm').exec(b.soul)?.[1] ?? '';
+          const end = mission.search(/[.!?](\s|$)/);
+          assert.ok(end > 20 && end < 220, `${where}: the first sentence of the mission ends before character 220 (it ends at ${end})`);
+          assert.ok(!/[()]/.test(mission.slice(0, end)), `${where}: the first sentence of the mission says the job, with no parenthesis`);
+          const limits = b.soul.slice(b.soul.indexOf(`## ${HEAD[locale].limits}\n`)).split(/\n## /)[0];
+          assert.ok((limits.match(/^- /gm) ?? []).length >= 3, `${where}: at least three limits, each on its own line`);
+          assert.ok(b.soul.length <= 6000, `${where}: instructions of ${b.soul.length} characters, the most is 6000`);
+        }
+      }
+    });
+
+    test(`${id}: every routine ends by saying nothing is sent, and its bot has a helper that checks`, () => {
+      for (const locale of LOCALES) {
+        const file = raw(id, locale);
+        const last = new RegExp(`(^|[.!?"”]\\s+)${NO_SEND[locale]}[^.!?]*[.!?]$`);
+        for (const r of file.routines) {
+          assert.match(r.task.trim(), last, `${id}/${locale}: the last sentence of the routine "${r.name}" starts with "${NO_SEND[locale]}"`);
+          // A routine runs its bot alone: the coordinator's checker is not there.
+          assert.ok(file.bots.find((b) => b.bot.name === r.bot).bot.helpers.length >= 1, `${id}/${locale}: ${r.bot} runs alone in "${r.name}" and has no helper of its own`);
+        }
+      }
+    });
+
+    test(`${id}: a bot that suggests a connection says what it does without it, and names no product in its text`, () => {
+      // A label that is the same in the three languages is the name of a product.
+      const products = labels('pt').filter((label, i) => label === labels('en')[i] && label === labels('es')[i]);
+      for (const locale of LOCALES) {
+        const file = raw(id, locale);
+        for (const b of file.bots) if (b.connections.length) assert.ok(b.soul.includes(WITHOUT[locale]), `${id}/${locale}/${b.bot.name}: no sentence starting with "${WITHOUT[locale]}"`);
+        for (const [where, text] of texts(file)) {
+          for (const product of products) assert.ok(!new RegExp(`(?<![\\p{L}\\p{N}])${esc(product)}(?![\\p{L}\\p{N}])`, 'u').test(text), `${id}/${locale}, ${where}: "${product}" belongs only in the list of connections`);
+        }
+      }
+    });
+
+    test(`${id}: a specialist is never told to ask, pass work to or check with a colleague`, () => {
+      for (const locale of LOCALES) {
+        const file = raw(id, locale);
+        const names = file.bots.map((b) => b.bot.name);
+        for (const b of file.bots) {
+          if (b.bot.name === file.team.orchestrator) continue;
+          for (const other of names.filter((n) => n !== b.bot.name)) {
+            for (const re of ASKS[locale](other)) assert.ok(!re.test(b.soul), `${id}/${locale}/${b.bot.name}: "${re.exec(b.soul)?.[0]}": only the coordinator divides work`);
+          }
+        }
+      }
+    });
+
+    test(`${id}: the description promises only drafts, a proof tests a refusal, and the words are the product's`, () => {
+      for (const locale of LOCALES) {
+        const file = raw(id, locale);
+        assert.ok(file.team.description.includes(DRAFTS[locale]), `${id}/${locale}: the description carries the sentence "${DRAFTS[locale]}"`);
+        assert.ok(file.bots.some((b) => b.proofs.some((p) => REFUSAL[locale].test(p.expect))), `${id}/${locale}: no proof whose expected answer begins with a refusal`);
+        for (const [where, text] of texts(file)) {
+          assert.ok(!OTHER_DELETE[locale].test(text), `${id}/${locale}, ${where}: "${OTHER_DELETE[locale].exec(text)?.[0]}": the verb for deleting is the one the screens use`);
+          if (locale === 'en') assert.ok(!BRITISH.test(text), `${id}/en, ${where}: "${BRITISH.exec(text)?.[0]}": English is American`);
+        }
+      }
+    });
+  }
+
+  test('no two bots of the gallery have the same name, even without the accents', () => {
+    const seen = new Map();
+    for (const id of IDS) {
+      for (const b of raw(id, 'pt').bots) {
+        assert.ok(!seen.has(fold(b.bot.name)), `"${b.bot.name}" is in ${seen.get(fold(b.bot.name))} and in ${id}`);
+        seen.set(fold(b.bot.name), id);
+      }
+    }
+  });
+});
+
 describe('the consórcios team keeps the rules of a regulated product', () => {
   const has = IDS.includes('consorcios');
   // The word each language uses for the day a member gets the credit: the Brazilian term stays.

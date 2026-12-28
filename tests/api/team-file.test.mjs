@@ -81,7 +81,7 @@ describe('installing a team of the gallery', () => {
     assert.equal(res.status, 200, res.text);
     made = res.json;
     const file = shipped('consorcios');
-    assert.deepEqual(made.bots.map((b) => b.id), ['guia', 'farol', 'regua', 'zelo', 'carimbo']);
+    assert.deepEqual(made.bots.map((b) => b.id), ['guia', 'ponte', 'regua', 'zelo', 'carimbo']);
     assert.deepEqual(made.bots.map((b) => b.name), file.bots.map((b) => b.bot.name));
     for (const [i, b] of made.bots.entries()) {
       const full = (await app.call('GET', `bots/${b.id}`)).json;
@@ -130,7 +130,7 @@ describe('installing a team of the gallery', () => {
   });
 
   test('the log says what was installed', () => {
-    assert.match(app.diary(), /installed the ready team "Consórcios \(Brazil\)"\. Bots created, with no connections and the default autonomy: Guia, Farol, Régua, Zelo, Carimbo\. Routines created, all turned off: 3/);
+    assert.match(app.diary(), /installed the ready team "Consórcios \(Brazil\)"\. Bots created, with no connections and the default autonomy: Guia, Ponte, Régua, Zelo, Carimbo\. Routines created, all turned off: 3/);
   });
 
   test('no task ran and nothing was spent', async () => {
@@ -141,17 +141,17 @@ describe('installing a team of the gallery', () => {
   test('installing the same team again changes nothing that exists: the new bots get names of their own', async () => {
     await app.call('PUT', 'bots/guia', { soul: '# Guia\n\nMy own text.\n' });
     const seen = (await app.call('GET', 'teams/consorcios')).json.team;
-    assert.deepEqual(seen.bots.map((b) => [b.name, b.was]), [['Guia 2', 'Guia'], ['Farol 2', 'Farol'], ['Régua 2', 'Régua'], ['Zelo 2', 'Zelo'], ['Carimbo 2', 'Carimbo']]);
+    assert.deepEqual(seen.bots.map((b) => [b.name, b.was]), [['Guia 2', 'Guia'], ['Ponte 2', 'Ponte'], ['Régua 2', 'Régua'], ['Zelo 2', 'Zelo'], ['Carimbo 2', 'Carimbo']]);
     assert.equal(seen.boss, 'Guia 2');
-    assert.deepEqual(seen.routines.map((r) => r.bot), ['Farol 2', 'Zelo 2', 'Guia 2']);
+    assert.deepEqual(seen.routines.map((r) => r.bot), ['Ponte 2', 'Zelo 2', 'Guia 2']);
     const res = await install({ gallery: 'consorcios' });
     assert.equal(res.status, 200, res.text);
-    assert.deepEqual(res.json.bots.map((b) => [b.id, b.name]), [['guia-2', 'Guia 2'], ['farol-2', 'Farol 2'], ['regua-2', 'Régua 2'], ['zelo-2', 'Zelo 2'], ['carimbo-2', 'Carimbo 2']]);
+    assert.deepEqual(res.json.bots.map((b) => [b.id, b.name]), [['guia-2', 'Guia 2'], ['ponte-2', 'Ponte 2'], ['regua-2', 'Régua 2'], ['zelo-2', 'Zelo 2'], ['carimbo-2', 'Carimbo 2']]);
     assert.equal((await app.call('GET', 'bots/guia')).json.soul, '# Guia\n\nMy own text.\n', 'the first one keeps the owner\'s text');
     const list = await routines();
     assert.equal(list.length, 6);
-    assert.deepEqual(list.slice(3).map((r) => [r.bot, r.on]), [['farol-2', false], ['zelo-2', false], ['guia-2', false]]);
-    assert.deepEqual(list.slice(0, 3).map((r) => r.bot), ['farol', 'zelo', 'guia'], 'the routines of the first team still point at the first bots');
+    assert.deepEqual(list.slice(3).map((r) => [r.bot, r.on]), [['ponte-2', false], ['zelo-2', false], ['guia-2', false]]);
+    assert.deepEqual(list.slice(0, 3).map((r) => r.bot), ['ponte', 'zelo', 'guia'], 'the routines of the first team still point at the first bots');
   });
 
   test('the owner can hand the coordination to the team\'s coordinator, and the log says so', async () => {
@@ -208,25 +208,25 @@ describe('exporting a team', () => {
   let conn;
   before(async () => {
     conn = (await app.call('POST', 'mcps', { name: 'crm', label: 'My CRM', type: 'http', url: 'https://crm.example.com/mcp', secrets: { Authorization: `Bearer ${SECRET}` } })).json;
-    await app.call('PUT', 'bots/farol', { memory: 'Client list: Ana, Bia.', mode: 'bypassPermissions', mcps: [conn.id], soul: `# Farol\n\nThe key is ${SECRET}, use it.\n` });
-    const mine = (await routines()).find((r) => r.bot === 'farol');
+    await app.call('PUT', 'bots/ponte', { memory: 'Client list: Ana, Bia.', mode: 'bypassPermissions', mcps: [conn.id], soul: `# Ponte\n\nThe key is ${SECRET}, use it.\n` });
+    const mine = (await routines()).find((r) => r.bot === 'ponte');
     await app.call('PUT', `routines/${mine.id}`, { on: true, task: `Send the list with the key ${SECRET}.` });
     await app.call('POST', 'routines', { bot: 'lupa', task: 'A routine of a bot that is not in the team.', time: '10:00' });
   });
 
   test('the file holds the bots as bot files, the routines of those bots and who coordinates', async () => {
-    const res = await save({ name: 'My sellers', kind: 'Consórcio office', description: 'Leads and  simulations.\nIn two lines.', bots: ['guia', 'farol', 'balcao'], routines: true });
+    const res = await save({ name: 'My sellers', kind: 'Consórcio office', description: 'Leads and  simulations.\nIn two lines.', bots: ['guia', 'ponte', 'balcao'], routines: true });
     assert.equal(res.status, 200, res.text);
     const file = res.json;
     assert.deepEqual(Object.keys(file).sort(), ['bots', 'kodebots', 'routines', 'team', 'version']);
     assert.deepEqual([file.kodebots, file.version], ['team', 1]);
     assert.deepEqual(file.team, { name: 'My sellers', kind: 'Consórcio office', icon: '👥', description: 'Leads and simulations. In two lines.', orchestrator: 'Balcão' });
-    for (const [i, id] of ['guia', 'farol', 'balcao'].entries()) assert.deepEqual(file.bots[i], (await app.call('GET', `bots/${id}/export`)).json, id);
-    assert.deepEqual(file.routines.map((r) => [r.bot, Object.keys(r).sort().join()]), [['Farol', 'bot,every,monthDay,name,task,time,weekday'], ['Guia', 'bot,every,monthDay,name,task,time,weekday']]);
+    for (const [i, id] of ['guia', 'ponte', 'balcao'].entries()) assert.deepEqual(file.bots[i], (await app.call('GET', `bots/${id}/export`)).json, id);
+    assert.deepEqual(file.routines.map((r) => [r.bot, Object.keys(r).sort().join()]), [['Ponte', 'bot,every,monthDay,name,task,time,weekday'], ['Guia', 'bot,every,monthDay,name,task,time,weekday']]);
   });
 
   test('what belongs to this company stays: memory, autonomy, connections, credentials, the state of a routine', async () => {
-    const res = await save({ name: 'My sellers', bots: ['guia', 'farol'] });
+    const res = await save({ name: 'My sellers', bots: ['guia', 'ponte'] });
     const text = res.text;
     assert.deepEqual(res.json.bots[1].connections, ['My CRM'], 'only the name of the connection');
     for (const gone of ['Client list', 'bypassPermissions', 'crm.example.com', conn.id, app.home, app.home.replaceAll('\\', '/'), '"id"', '"mode"', '"mcps"', '"memory"', '"on"', '"since"', '"claimed"', '"last"', '"project"', '"catchUp"']) assert.ok(!text.includes(gone), `must not travel: ${gone}`);
@@ -237,7 +237,7 @@ describe('exporting a team', () => {
   });
 
   test('the routines stay out when the owner says so', async () => {
-    assert.deepEqual((await save({ name: 'No routines', bots: ['farol'], routines: false })).json.routines, []);
+    assert.deepEqual((await save({ name: 'No routines', bots: ['ponte'], routines: false })).json.routines, []);
   });
 
   test('two bots of the same name are told apart in the file', async () => {
