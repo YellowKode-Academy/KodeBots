@@ -8,7 +8,8 @@ import modes from './en/modes';
 import tour from './en/tour';
 import extras from './en/extras';
 import routines from './en/routines';
+import phone from './en/phone';
 
-const all: Dict = { ...shell, ...bots, ...settings, ...work, ...connections, ...modes, ...tour, ...extras, ...routines, };
+const all: Dict = { ...shell, ...bots, ...settings, ...work, ...connections, ...modes, ...tour, ...extras, ...routines, ...phone, };
 
 export default all;

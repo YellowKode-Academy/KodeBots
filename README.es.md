@@ -126,6 +126,18 @@ Mantén Claude Code actualizado (`claude update`). Las versiones antiguas no ace
 - **Rastro**: cada ejecución registra modelo, tokens, costo equivalente, tiempo, fallo y herramientas usadas.
 - **Aprobación humana y mínimo privilegio**: cada bot solo tiene las conexiones que marcaste; las acciones rechazadas se convierten en un pedido de acceso.
 
+## Tareas por el celular
+
+Desde el sofá, por el celular: pídele algo a un bot ("haz el informe de la semana") y lee la respuesta ahí mismo.
+
+- **Sin servidor en el medio.** El celular habla directo con tu computadora por tu red Wi-Fi. Nada pasa por internet, no hay cuenta que crear ni servidor que alquilar. Fuera de casa todavía no funciona.
+- **Dos interruptores, los dos en Ajustes → Computadora.** Primero "Aprobar por el celular", que da la dirección y el código para apuntar la cámara. Después "Pedir tareas a los bots por el celular", que queda apagado hasta que lo enciendas. El celular no puede encenderlo, y apagar la aprobación apaga las tareas también.
+- **El celular solo pide; quien trabaja es la computadora.** KodeBots tiene que estar abierto en la computadora. La tarea corre como una tarea escrita ahí: el mismo bot, los mismos permisos, el mismo límite diario. Lo que escribes en el celular le llega al bot como texto simple: una línea que en la computadora ejecutaría un comando o una skill, ahí es solo texto.
+- **Lo que el celular puede hacer**: ver los bots, enviar una tarea de hasta 2.000 caracteres, seguir las tareas que envió y leer las respuestas. La página no tiene cómo abrir tus notas, archivos, historial, conexiones ni ajustes. Pero un bot llamado desde el celular trabaja con lo que ese bot alcanza en la computadora, y su respuesta puede llevar eso al celular: un bot que lee tus notas puede citarlas en lo que responde.
+- **Límites**: 5 tareas en la fila a la vez y 12 por hora. Una tarea que nadie tomó en 12 horas no empieza después, de sorpresa.
+- **Quién puede usarlo**: quien tenga la dirección de la página y esté en tu red puede pedir trabajo a los bots y responder a la pregunta que un bot deja para una persona. Guarda la dirección solo para ti; si alguien la vio, genera una dirección nueva en el mismo panel (la página abierta en la dirección anterior avisa y se detiene).
+- **Un acceso nuevo solo se libera en la computadora.** Cuando una tarea del celular se topa con algo que el bot no puede hacer, el pedido para liberarlo no aparece en el celular y no se puede responder desde ahí: el celular dice que la tarea te espera en la computadora. Así, quien tiene la dirección puede pedir trabajo, pero no puede ser quien deja que ese trabajo alcance algo nuevo. Los pedidos de las tareas escritas en la computadora se siguen respondiendo desde el celular.
+
 ## Dónde están los datos
 
 Todo está en `~/.kodebots` (cámbialo con la variable `KODEBOTS_HOME`): bots, conversaciones, proyectos, notas de la empresa en archivos Markdown comunes, registro de uso y papelera. Nada se envía a servidores de KodeBots, porque no existen. La única consulta externa que KodeBots hace por su cuenta es preguntar al registro público de npm cuál es la versión más reciente de Claude Code. Los modelos del Estudio local y de la búsqueda por significado solo se descargan cuando haces clic en Preparar.
@@ -138,7 +150,7 @@ Las credenciales de las conexiones (tokens, llaves) se guardan cifradas (AES-256
 - Las conexiones que piden iniciar sesión en el navegador (OAuth) dependen del inicio de sesión hecho por el propio Claude Code.
 - El aislamiento de comandos (sandbox) de Claude Code no existe en Windows nativo.
 - En macOS y Linux la llave de la bóveda de credenciales es un archivo que solo tu usuario puede leer; todavía no se usa el llavero del sistema.
-- Aprobar por el celular funciona dentro de tu red, por http simple: úsalo en una red en la que confíes.
+- Aprobar y pedir tareas por el celular solo funcionan dentro de tu red, por http simple: úsalos en una red en la que confíes.
 - Las reglas que mantienen a un bot lejos de los archivos que no debe tocar son revisiones de cada comando. Sin un sandbox reducen el riesgo, no lo eliminan.
 - El instalador fue probado por una persona solo en Windows 11. Los paquetes de macOS y Linux se arman y se abren con una prueba automática en cada sistema y todavía necesitan que alguien los pruebe en una computadora de verdad.
 - Los instaladores no están firmados, así que Windows y macOS avisan antes de abrirlos, y no hay actualización automática.

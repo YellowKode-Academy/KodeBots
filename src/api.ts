@@ -90,6 +90,8 @@ export interface Settings {
   taskCap: number;
   /** Requests of the bots can be answered from a phone on the home network. */
   phone?: boolean;
+  /** The phone page can also ask a bot for a task. Changed only through `setPhoneTasks`. */
+  phoneTasks?: boolean;
 }
 
 export interface NoteInfo {
@@ -225,6 +227,13 @@ export interface OwnerRequest {
   what: string;
   label: string;
   resumes: { session: string; taskId: string }[];
+}
+
+/** A task asked from the phone, as the window that runs it needs it. */
+export interface PhoneAsk {
+  id: string;
+  bot: string;
+  task: string;
 }
 
 export interface PhoneStatus {
@@ -369,6 +378,8 @@ export interface SessionInfo {
   note: string;
   turns: number;
   last: string;
+  /** The conversation began as a task asked from the phone. */
+  phone?: boolean;
 }
 
 export type Session = Omit<SessionInfo, 'turns' | 'last'> & { turns: Turn[] };
@@ -382,7 +393,7 @@ export interface MachineTool {
 }
 
 export type RunEvent =
-  | { t: 'session'; id: string; team: boolean; project: string }
+  | { t: 'session'; id: string; team: boolean; project: string; phone?: boolean }
   | { t: 'start'; bot: string; mode: Mode }
   | { t: 'init'; bot: string; model: string }
   | { t: 'say'; bot: string; text: string }
@@ -467,6 +478,12 @@ export const api = {
   phone: () => call<PhoneStatus>('GET', 'phone'),
   /** A new secret address for the phone page; the old one stops working. */
   rotatePhone: () => call<PhoneStatus>('POST', 'phone', {}),
+  /** Lets the phone page ask the bots for tasks, or stops it. Its own call: saving the settings never turns it on. */
+  setPhoneTasks: (on: boolean) => call<{ on: boolean }>('PUT', 'phone-tasks', { on }),
+  /** The tasks asked from the phone that wait for a window. Reading them is also how the phone knows a window is open. */
+  phoneTasks: () => call<{ on: boolean; waiting: PhoneAsk[] }>('GET', 'phone-tasks'),
+  /** Takes a task asked from the phone. Only one window gets `taken`. */
+  claimPhoneTask: (id: string) => call<{ taken: boolean; task?: PhoneAsk }>('POST', `phone-tasks/${id}/claim`, {}),
   /** Starts the credential vault again when this computer cannot open the old one. */
   resetKeyring: () => call<{ ok: boolean }>('POST', 'keyring', {}),
   /** The owner's decision about a bot's instructions that changed outside the app. */
@@ -508,7 +525,7 @@ export const api = {
   open: (kind: 'bot' | 'project' | 'vault' | 'home' | 'trash', id = '') => call<{ ok: boolean }>('POST', 'open', { kind, id }),
 
   /** Runs a task, calling onEvent for each streamed event. */
-  run: (input: { bot: string; task: string; project?: string; session?: string; taskId?: string; routine?: string }, onEvent: (ev: RunEvent) => void, signal: AbortSignal) => stream<RunEvent>('run', input, onEvent, signal),
+  run: (input: { bot: string; task: string; project?: string; session?: string; taskId?: string; routine?: string; phoneTask?: string; answered?: boolean }, onEvent: (ev: RunEvent) => void, signal: AbortSignal) => stream<RunEvent>('run', input, onEvent, signal),
 
   /** What the local studio can do now and what each ability still needs. */
   studio: () => call<StudioStatus>('GET', 'studio'),

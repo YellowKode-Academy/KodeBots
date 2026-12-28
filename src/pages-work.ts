@@ -93,7 +93,7 @@ function sessionRow(ctx: Ctx, s: SessionInfo) {
       h('strong', s.title),
       h(
         'span.muted',
-        [s.botName, s.team ? t('com a equipe') : '', project ? t('projeto {name}', { name: project.name }) : '', when(s.updated), s.turns === 1 ? t('1 pedido') : t('{n} pedidos', { n: s.turns }), tokens(s.tokens)].filter(Boolean).join(' · '),
+        [s.botName, s.team ? t('com a equipe') : '', s.phone ? t('pedida pelo celular') : '', project ? t('projeto {name}', { name: project.name }) : '', when(s.updated), s.turns === 1 ? t('1 pedido') : t('{n} pedidos', { n: s.turns }), tokens(s.tokens)].filter(Boolean).join(' · '),
       ),
       s.last ? h('span.preview-line', plainMd(s.last)) : null,
     ),
@@ -331,7 +331,7 @@ export async function sessionPage(ctx: Ctx, id: string) {
       'div.page.narrow',
       pageHead(
         s.title,
-        [s.botName, s.team ? t('com a equipe') : '', project ? t('projeto {name}', { name: project.name }) : '', t('iniciada em {date}', { date: when(s.created) }), tokens(s.tokens)].filter(Boolean).join(' · '),
+        [s.botName, s.team ? t('com a equipe') : '', s.phone ? t('pedida pelo celular') : '', project ? t('projeto {name}', { name: project.name }) : '', t('iniciada em {date}', { date: when(s.created) }), tokens(s.tokens)].filter(Boolean).join(' · '),
         h(
           'div.row',
           h(
