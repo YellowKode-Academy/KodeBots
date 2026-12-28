@@ -164,6 +164,12 @@ export async function smoke(appDir, { anyRuntime = false, log = () => undefined 
     must(js?.status === 200 && (js.headers.get('content-type') ?? '').includes('javascript') && (await js.arrayBuffer()).byteLength > 10_000, 'the screens load their program');
     const own = await fetch(`${url}/server/standalone.js`);
     must((own.headers.get('content-type') ?? '').includes('text/html'), 'the server does not hand out its own files');
+    // The game is a page of its own inside the screens, with its own program beside it.
+    const game = await fetch(`${url}/game/index.html`);
+    const gameHtml = await game.text();
+    const gameScript = /src="\.\/(assets\/[^"]+\.js)"/.exec(gameHtml)?.[1];
+    const gameJs = gameScript ? await fetch(`${url}/game/${gameScript}`) : null;
+    must(game.status === 200 && gameHtml.includes('id="field"') && gameJs?.status === 200 && (gameJs.headers.get('content-type') ?? '').includes('javascript'), 'the game is in the package and opens');
 
     // Automations run as "<the app's Node.js> <script in the data folder>": the guard must judge with nothing else around.
     const guard = path.join(home, 'hooks', 'guard.mjs');

@@ -116,6 +116,14 @@ Mantenha o Claude Code atualizado (`claude update`). Versões antigas não aceit
 - **Lixeira**: o que você ou um bot exclui vai para a lixeira; Ajustes → Lixeira devolve bots, projetos, notas, tarefas, conversas, conexões e rotinas.
 - **Avisos**: versão nova do Claude Code, tarefas esperando você, limite perto do fim, programas faltando.
 
+## Um jogo para a hora do café
+
+**Delega!** é um jogo pequeno com os quatro bots iniciais. O trabalho não para de sair da caixa de entrada que nunca esvazia, direto para a sua mesa: chame o bot que combina com cada tarefa (Lupa para pesquisa, Byte para código, Tinta para texto) antes que ela caia na sua pilha. Planilhas pedem várias chamadas, o Prazo fecha cada dia, e quando o Maestro está carregado ele distribui as próximas seis tarefas de uma vez. Entregue de segunda a sexta e a semana é sua. Uma partida leva uns três minutos.
+
+- **Onde**: o botão 🎮 ao lado de "Ver demo", no Escritório. Abre em outra janela, roda inteiro no seu navegador e não gasta nada do seu plano.
+- **Controles**: toque ou clique nos bots. No teclado, `←` `↓` `→` (ou `1` `2` `3`) chamam Lupa, Byte e Tinta, `espaço` chama o Maestro, `P` pausa e `M` desliga o som.
+- **Na web**: `npm run build:game` monta o jogo em `dist/game`, uma pasta de arquivos comuns (menos de 100 KB) que funciona em qualquer hospedagem, em qualquer endereço. Ele não faz pedido a lugar nenhum e só guarda o seu recorde e a escolha do som, no seu aparelho.
+
 ## Como ele gasta menos e erra menos
 
 - **Tarefa pequena, modelo pequeno**: com o modelo "Automático econômico", regras simples (sem chamar IA) mandam cada tarefa para o Haiku, o Sonnet ou o Opus.
