@@ -8,7 +8,7 @@ import { Sound } from './audio';
 import { createFx, fxEvent, fxStep, type Fx } from './fx';
 import { hit, keyCommand, layout, type Layout } from './layout';
 import { createGame, parseBest, press, setPaused, start, step, summary, type Action, type State, type Summary } from './logic';
-import { createView, draw } from './render';
+import { createView, draw, ensureRoundRect } from './render';
 import { LANG_TAG, nextLang, pickLang, say, type Lang } from './texts';
 
 export const PROJECT_URL = 'https://github.com/YellowKode-Academy/KodeBots';
@@ -30,6 +30,7 @@ export function mount(win: Window & typeof globalThis, doc: Document): Game | nu
   const canvas = $<HTMLCanvasElement>('field');
   const ctx = canvas?.getContext('2d');
   if (!canvas || !ctx) return null;
+  ensureRoundRect(ctx);
 
   const store = {
     get(key: string): string | null {
@@ -360,6 +361,9 @@ export function mount(win: Window & typeof globalThis, doc: Document): Game | nu
   win.addEventListener('blur', () => pause(true));
   win.addEventListener('resize', resize);
   win.addEventListener('orientationchange', resize);
+  // The toolbar of a phone's browser comes and goes without telling the window: watch the canvas itself.
+  const Watch = (win as unknown as { ResizeObserver?: typeof ResizeObserver }).ResizeObserver;
+  if (Watch) new Watch(resize).observe(canvas);
 
   // The tab icon is drawn here, so the page needs no image file.
   try {

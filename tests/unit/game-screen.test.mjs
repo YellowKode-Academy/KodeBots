@@ -176,6 +176,33 @@ describe('the drawing', () => {
     }
   });
 
+  test('a browser that cannot draw rounded rectangles yet is taught to', () => {
+    const calls = [];
+    const proto = { moveTo: (...a) => calls.push(['moveTo', ...a]), arcTo: (...a) => calls.push(['arcTo', ...a]), closePath: () => calls.push(['closePath']) };
+    const c = Object.create(proto);
+    R.ensureRoundRect(c);
+    c.roundRect(10, 20, 100, 50, 8);
+    assert.deepEqual(calls, [['moveTo', 18, 20], ['arcTo', 110, 20, 110, 70, 8], ['arcTo', 110, 70, 10, 70, 8], ['arcTo', 10, 70, 10, 20, 8], ['arcTo', 10, 20, 110, 20, 8], ['closePath']]);
+    // A radius larger than the box is cut to fit, the way the real one does.
+    calls.length = 0;
+    c.roundRect(0, 0, 10, 10, 50);
+    assert.deepEqual(calls.filter((x) => x[0] === 'arcTo').map((x) => x[5]), [5, 5, 5, 5]);
+    // Four radii: top-left, top-right, bottom-right, bottom-left (the coffee cup of the office bots).
+    calls.length = 0;
+    c.roundRect(0, 0, 100, 100, [1, 2, 3, 4]);
+    assert.deepEqual([calls[0], calls.filter((x) => x[0] === 'arcTo').map((x) => x[5])], [['moveTo', 1, 0], [2, 3, 4, 1]]);
+    // Nonsense radii draw a plain rectangle and never throw.
+    for (const r of [-5, NaN, undefined, [], [NaN, -1], 'x']) {
+      calls.length = 0;
+      c.roundRect(0, 0, 10, 10, r);
+      assert.ok(calls.flat().every((v) => typeof v === 'string' || Number.isFinite(v)), String(r));
+    }
+    // A browser that has its own keeps it.
+    const own = { roundRect: () => 'native' };
+    R.ensureRoundRect(own);
+    assert.equal(own.roundRect(), 'native');
+  });
+
   test('the bots are the four of the office, with their colors, and only Maestro wears the crown', () => {
     const view = R.createView('en');
     assert.deepEqual(view.bots.map((b) => [b.def.name, b.def.color, b.def.shape, b.crown]), [

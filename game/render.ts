@@ -39,6 +39,27 @@ export function createView(lang: Lang): View {
   return { lang, keys: false, bots, hops: [0, 0, 0, 0], placed: '' };
 }
 
+/**
+ * Rounded rectangles for a browser that does not draw them yet (phones a few years old). The
+ * bots of the office use them too, so without this the game would be a blank page there.
+ */
+export function ensureRoundRect(c: Ctx) {
+  if (typeof c.roundRect === 'function') return;
+  const proto = Object.getPrototypeOf(c) as { roundRect?: unknown };
+  proto.roundRect = function (this: Ctx, x: number, y: number, w: number, h: number, radii: number | number[] = 0) {
+    const list = (Array.isArray(radii) ? radii : [radii]).map((r) => (typeof r === 'number' && r > 0 ? r : 0));
+    // One value for all corners, or top-left, top-right, bottom-right, bottom-left, as the standard says.
+    const [tl, tr, br, bl] = list.length >= 4 ? list : list.length === 3 ? [list[0], list[1], list[2], list[1]] : list.length === 2 ? [list[0], list[1], list[0], list[1]] : [list[0] ?? 0, list[0] ?? 0, list[0] ?? 0, list[0] ?? 0];
+    const k = Math.min(1, Math.abs(w) / (Math.max(tl + tr, bl + br) || 1), Math.abs(h) / (Math.max(tl + bl, tr + br) || 1));
+    this.moveTo(x + tl * k, y);
+    this.arcTo(x + w, y, x + w, y + h, tr * k);
+    this.arcTo(x + w, y + h, x, y + h, br * k);
+    this.arcTo(x, y + h, x, y, bl * k);
+    this.arcTo(x, y, x + w, y, tl * k);
+    this.closePath();
+  };
+}
+
 function rr(c: Ctx, x: number, y: number, w: number, h: number, r: number) {
   c.beginPath();
   c.roundRect(x, y, w, h, Math.max(0, Math.min(r, w / 2, h / 2)));
@@ -194,6 +215,64 @@ function drawBackground(c: Ctx, l: Layout, fx: Fx) {
     c.lineTo(px, py);
     c.lineTo(px + dy * u * 0.16 - dx * u * 0.12, py - dx * u * 0.16 - dy * u * 0.12);
     c.stroke();
+  }
+}
+
+/** On a wide screen the sides would be bare wall: a window and a plant on each, as in the office. */
+function drawDecor(c: Ctx, l: Layout, fx: Fx) {
+  if (!l.vertical || l.w < 900) return;
+  const u = l.unit;
+  const floor = l.pads[0].y;
+  for (const side of [-1, 1]) {
+    const x = l.w / 2 + side * Math.min(l.w * 0.36, l.w / 2 - u * 2.4);
+    const ww = u * 3;
+    const wh = u * 2.2;
+    const wy = l.top + u * 1.3;
+    c.fillStyle = PAPER;
+    rr(c, x - ww / 2 - u * 0.12, wy - u * 0.12, ww + u * 0.24, wh + u * 0.24, u * 0.16);
+    c.fill();
+    c.fillStyle = '#cfe9f8';
+    rr(c, x - ww / 2, wy, ww, wh, u * 0.08);
+    c.fill();
+    // A cloud that drifts across the pane and comes back.
+    const drift = ((fx.t * 0.02 + (side > 0 ? 0.5 : 0)) % 1) * (ww - u * 1.2);
+    c.save();
+    rr(c, x - ww / 2, wy, ww, wh, u * 0.08);
+    c.clip();
+    c.fillStyle = 'rgba(255, 255, 255, 0.85)';
+    for (const [dx, dy, r] of [[0, 0, 0.3], [0.34, -0.08, 0.36], [0.7, 0.02, 0.26]]) {
+      c.beginPath();
+      c.arc(x - ww / 2 + u * 0.3 + drift + dx * u, wy + wh * 0.4 + dy * u, r * u, 0, TAU);
+      c.fill();
+    }
+    c.restore();
+    c.fillStyle = PAPER;
+    c.fillRect(x - u * 0.05, wy, u * 0.1, wh);
+    c.fillRect(x - ww / 2, wy + wh / 2 - u * 0.05, ww, u * 0.1);
+
+    // The plant, on the floor line, swaying a little.
+    const px = x + side * u * 0.4;
+    for (let i = -1; i <= 1; i++) {
+      c.save();
+      c.translate(px, floor - u * 0.75);
+      c.rotate(i * 0.5 + Math.sin(fx.t * 1.1 + i + side) * 0.04);
+      c.fillStyle = i === 0 ? '#4f9d69' : '#3f8a5a';
+      c.beginPath();
+      c.ellipse(0, -u * 0.55, u * 0.24, u * 0.62, 0, 0, TAU);
+      c.fill();
+      c.restore();
+    }
+    c.fillStyle = '#c9704a';
+    c.beginPath();
+    c.moveTo(px - u * 0.42, floor - u * 0.8);
+    c.lineTo(px + u * 0.42, floor - u * 0.8);
+    c.lineTo(px + u * 0.3, floor - u * 0.02);
+    c.lineTo(px - u * 0.3, floor - u * 0.02);
+    c.closePath();
+    c.fill();
+    c.fillStyle = '#b55f3c';
+    rr(c, px - u * 0.47, floor - u * 0.86, u * 0.94, u * 0.16, u * 0.05);
+    c.fill();
   }
 }
 
@@ -471,7 +550,7 @@ function drawPieces(c: Ctx, l: Layout, s: State, fx: Fx) {
 }
 
 /** A dotted line from a job to its bot: the whole rule of the game in one stroke. */
-function drawHint(c: Ctx, l: Layout, from: { x: number; y: number }, kind: Kind, t: number) {
+function drawHint(c: Ctx, l: Layout, from: { x: number; y: number }, kind: number, t: number) {
   const to = botSpot(l, kind);
   const ty = to.y - l.botR * 2.3;
   c.save();
@@ -492,14 +571,17 @@ function drawHints(c: Ctx, l: Layout, s: State, fx: Fx) {
   if (s.phase === 'ready') {
     // Before the first game: one job of each kind, each tied to its bot.
     ([0, 1, 2] as Kind[]).forEach((k) => {
-      const p = trackPoint(l, 0.6 + k * 0.14);
+      const p = trackPoint(l, 0.56 + k * 0.14);
       drawJob(c, p.x, p.y, l.unit * 0.38, k);
       drawHint(c, l, p, k, fx.t);
     });
     return;
   }
   const f = front(s);
-  if (s.phase === 'play' && s.day === 0 && s.hits + s.delegated < 5 && f) drawHint(c, l, trackPoint(l, f.piece.pos), f.kind, fx.t);
+  if (s.phase !== 'play' || !f) return;
+  if (s.day === 0 && s.hits + s.delegated < 5) drawHint(c, l, trackPoint(l, f.piece.pos), f.kind, fx.t);
+  // The first time Maestro is ready and something large arrives, the line points at him.
+  else if (s.charge >= 1 && s.delegated === 0 && f.piece.type !== 'task') drawHint(c, l, trackPoint(l, f.piece.pos), 3, fx.t);
 }
 
 function drawPads(c: Ctx, l: Layout, s: State, fx: Fx, view: View, dt: number) {
@@ -756,6 +838,7 @@ export function draw(c: Ctx, s: State, l: Layout, fx: Fx, view: View, dt: number
     const a = fx.shake * fx.shake * l.unit * 0.2;
     c.translate(Math.sin(fx.t * 71) * a, Math.cos(fx.t * 53) * a);
   }
+  drawDecor(c, l, fx);
   drawDesk(c, l, s, fx);
   drawInbox(c, l, s, fx);
   drawPieces(c, l, s, fx);
