@@ -17,7 +17,7 @@ import { getLocale, localeTag, ownerLanguage, setLocale, t, type Locale } from '
 import { maskSecrets } from './hooks/mask.mjs';
 import { Keyring, KeyringLocked } from './keyring';
 import { newToken, PhoneDoor, type PhoneAskError, type PhoneTasksView, type PhoneTaskView } from './phone';
-import { cleanAsk, MAX_HOUR, MAX_WAITING, PHONE_TASK_ID, PhoneTaskStore, RESULT_MAX, TASK_MAX, type PhoneTask, type PhoneTaskWhy } from './phone-tasks';
+import { canAsk, cleanAsk, MAX_HOUR, MAX_WAITING, PHONE_TASK_ID, PhoneTaskStore, RESULT_MAX, TASK_MAX, type PhoneTask, type PhoneTaskWhy } from './phone-tasks';
 import { qr } from '../shared/qr';
 import { asQuery, embed, EMBED_BYTES, hybrid, meaningStatus, pullModel, VectorIndex, type Found } from './vectors';
 import { cleanName, listNotes, notePath, readNote, writeNote } from './notes';
@@ -681,6 +681,15 @@ const phoneLine = new PhoneTaskStore(path.join(CONFIG_DIR, 'phone-tasks.json'));
 /** Asking for work is a bigger access than approving: it needs its own switch, and the door open. */
 const sendingOn = (s: Settings) => s.phone === true && s.phoneTasks === true;
 
+/**
+ * The line as it is now. Read without waiting for a turn, because the phone asks every few
+ * seconds; only when time changed something (a task expired, the app had closed) is it written, in turn.
+ */
+async function phoneLineNow(now: number) {
+  const seen = await phoneLine.peek(now);
+  return seen.stale ? inTurn('write', () => phoneLine.list(now)) : seen.list;
+}
+
 /** Why a task ended without an answer from a bot, in the owner's language. */
 function phoneWhy(why: PhoneTaskWhy) {
   if (why === 'expired') return t('O KodeBots não estava aberto no computador e a tarefa não chegou a começar. Envie de novo.');
@@ -709,7 +718,7 @@ async function phoneTasksView(): Promise<PhoneTasksView | null> {
   // Reading the bots also reads the connections, so the credentials to hide are known.
   const bots = await listBots();
   const now = Date.now();
-  const list = await inTurn('write', () => phoneLine.list(now));
+  const list = await phoneLineNow(now);
   return {
     open: phoneLine.windowOpen(now),
     max: TASK_MAX,
@@ -722,7 +731,7 @@ async function phoneTasksView(): Promise<PhoneTasksView | null> {
 async function phoneTaskOne(id: string): Promise<PhoneTaskView | null> {
   if (!sendingOn(await loadSettings())) return null;
   await loadMcps();
-  const found = (await inTurn('write', () => phoneLine.list(Date.now()))).find((p) => p.id === id);
+  const found = (await phoneLineNow(Date.now())).find((p) => p.id === id);
   return found ? phoneTaskView(found, true) : null;
 }
 
@@ -733,7 +742,7 @@ async function phoneAsk(botId: string, raw: string): Promise<{ id: string } | { 
   if (!task) return { error: 'empty' };
   if (task.length > TASK_MAX) return { error: 'long' };
   // The limits first: a flood is refused before any other work is done for it.
-  const full = await inTurn('write', () => phoneLine.mayAsk(Date.now()));
+  const full = canAsk(await phoneLineNow(Date.now()), Date.now());
   if (full) return { error: full };
   const bot = await loadBot(botId.slice(0, 40));
   if (!bot) return { error: 'bot' };
@@ -993,6 +1002,9 @@ async function saveMcps(list: McpRec[]) {
 function scrub(text: string) {
   let out = text;
   for (const secret of secretValues) if (out.includes(secret)) out = out.split(secret).join('•••');
+  // The secret of the phone address opens the door to the bots: one of them that came across it cannot repeat it.
+  const door = phone.secret();
+  if (door && out.includes(door)) out = out.split(door).join('•••');
   return out;
 }
 /** The same, through the texts of an event on its way to the screen and to the history. */
@@ -1004,7 +1016,7 @@ function scrubDeep<T>(value: T): T {
 }
 /** The diary automation writes what the tools received. A stored credential found there is hidden after the run. */
 async function scrubDiary() {
-  if (!secretValues.length) return;
+  if (!secretValues.length && !phone.secret()) return;
   const file = path.join(VAULT, 'Registro', `${today()}.md`);
   const text = await readText(file);
   const clean = scrub(text);
@@ -2249,7 +2261,8 @@ async function answer(req: IncomingMessage, res: ServerResponse, url: URL, parts
       const now = Date.now();
       phoneLine.sawWindow(now);
       const waiting = await inTurn('write', () => phoneLine.dropFor((bot) => !bots.some((b) => b.id === bot), now));
-      return send(res, 200, { on: true, waiting: waiting.map((p) => ({ id: p.id, bot: p.bot, task: p.task })) });
+      // The window only shows the text; the run takes it from the line. So a credential typed in it is masked here too.
+      return send(res, 200, { on: true, waiting: waiting.map((p) => ({ id: p.id, bot: p.bot, task: scrub(p.task) })) });
     }
 
     case 'PUT phone-tasks': {
@@ -2281,7 +2294,7 @@ async function answer(req: IncomingMessage, res: ServerResponse, url: URL, parts
       // A bot does one thing at a time. The task waits in the line, where the phone sees it, not inside a window.
       if (busyBots.has(worker.id)) return send(res, 200, { taken: false });
       const got = await phoneLine.claim(id, now);
-      return send(res, 200, got ? { taken: true, task: { id: got.id, bot: got.bot, task: got.task } } : { taken: false });
+      return send(res, 200, got ? { taken: true, task: { id: got.id, bot: got.bot, task: scrub(got.task) } } : { taken: false });
     }
 
     case 'GET trash':
@@ -2566,7 +2579,7 @@ async function answer(req: IncomingMessage, res: ServerResponse, url: URL, parts
         taskCap: Math.max(0, Math.min(500, Number(body.taskCap ?? current.taskCap) || 0)),
         phone: body.phone === undefined ? !!current.phone : body.phone === true,
         // Turned on only by its own call (PUT phone-tasks), and it never outlives the door: with approval off, it is off.
-        phoneTasks: !!current.phoneTasks && (body.phone === undefined ? !!current.phone : body.phone === true),
+        phoneTasks: sendingOn(current) && (body.phone === undefined ? !!current.phone : body.phone === true),
         locale: isLocale(body.locale) ? body.locale : isLocale(current.locale) ? current.locale : DEFAULT_LOCALE,
         recall: body.recall === undefined ? current.recall : !!body.recall,
         // Approving alone needs the checker: without a verdict nothing would be approved.
@@ -2583,7 +2596,7 @@ async function answer(req: IncomingMessage, res: ServerResponse, url: URL, parts
         await syncPhone(next.phone).catch(() => undefined);
         await diary(next.phone ? t('**dono** ligou a aprovação pelo celular') : t('**dono** desligou a aprovação pelo celular'));
       }
-      if (current.phoneTasks && !next.phoneTasks) {
+      if (sendingOn(current) && !next.phoneTasks) {
         await phoneLine.cancelWaiting('off', Date.now());
         await diary(t('**dono** desligou o envio de tarefas pelo celular'));
       }
@@ -3964,7 +3977,7 @@ async function run(req: IncomingMessage, res: ServerResponse) {
   // A task from the phone starts a conversation of its own.
   const previous = body.session && !phoneId ? await loadSession(String(body.session)) : null;
   const sameBot = previous?.botId === bot.id ? previous : null;
-  const project = await loadProject(sameBot?.projectId || str(body.project, 40));
+  const project = await loadProject(sameBot?.projectId || (phoneId ? '' : str(body.project, 40)));
   const team = bot.id === settings.orchestrator ? bots.filter((b) => b.id !== bot.id) : [];
   const now = Date.now();
   const session: Session = sameBot ?? {
@@ -4125,7 +4138,9 @@ async function run(req: IncomingMessage, res: ServerResponse) {
     session.updated = Date.now();
     await saveSession(session, bots, project).catch(() => undefined);
     if (routineId) await noteRoutineRun(routineId, { at: Date.now(), ok: turn.ok, session: session.id, summary: needsOwner || summary, waiting: !!needsOwner || refusedActions > 0 });
-    if (phoneId) await inTurn('write', () => phoneLine.finish(phoneId, { ok: turn.ok, result: phoneResult(turn.result || needsOwner), session: session.id, needs: !stopped && (!!needsOwner || refusedActions > 0) }, Date.now())).catch(() => undefined);
+    // On the phone "stopped by you" would be a riddle: the owner may be on the sofa while someone closed the window.
+    const forPhone = stopped ? t('A tarefa foi interrompida no computador antes de terminar.') : phoneResult(turn.result || needsOwner);
+    if (phoneId) await inTurn('write', () => phoneLine.finish(phoneId, { ok: turn.ok, result: forPhone, session: session.id, needs: !stopped && (!!needsOwner || refusedActions > 0) }, Date.now())).catch(() => undefined);
     await scrubDiary().catch(() => undefined);
     // A bot may have written notes: their vectors follow without making the next search wait.
     touchIndex();

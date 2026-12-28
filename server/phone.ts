@@ -296,6 +296,9 @@ const T=${JSON.stringify(texts).replace(/</g, '\\u003c')};
 ${SCRIPT}</script></body></html>`;
 }
 
+/** Most bytes of a body that is too large that are still read, only to be thrown away. */
+const DRAIN_MAX = 1_000_000;
+
 /** Most things one address may send in a minute: answers and tasks together. */
 const POSTS_A_MINUTE = 30;
 
@@ -310,14 +313,16 @@ async function posted(req: IncomingMessage, max: number): Promise<{ body: unknow
   const site = req.headers['sec-fetch-site'];
   if (site !== undefined && site !== 'same-origin') return 403;
   if (!/^application\/json\s*(;|$)/i.test(req.headers['content-type'] ?? '')) return 415;
-  if (Number(req.headers['content-length']) > max) return 413;
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of req) {
     size += (chunk as Buffer).length;
-    if (size > max) return 413;
-    chunks.push(chunk as Buffer);
+    // What is over the limit is read and thrown away, so the refusal arrives instead of a broken
+    // connection. Up to a point: nobody sends this much to a phone page by accident.
+    if (size <= max) chunks.push(chunk as Buffer);
+    if (size > DRAIN_MAX) break;
   }
+  if (size > max) return 413;
   try {
     return { body: JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown };
   } catch {
@@ -338,6 +343,11 @@ export class PhoneDoor {
 
   running() {
     return !!this.server;
+  }
+
+  /** The secret of the address while the door is open, so the server can hide it wherever a bot repeats it. */
+  secret() {
+    return this.server ? this.token : '';
   }
 
   /** The address to open on the phone, or '' when the door is closed or there is no home network. */

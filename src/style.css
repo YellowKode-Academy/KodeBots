@@ -2906,6 +2906,8 @@ li.todo input[type='checkbox'] { width: auto; display: inline-block; margin: 0 6
   margin-top: 12px;
 }
 .phone-box:empty { display: none; }
+/* The second switch of the panel (tasks from the phone) sits below the code. */
+.phone-box + .switch { margin-top: 16px; }
 .phone-box canvas.qr {
   width: 190px;
   height: 190px;

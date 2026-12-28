@@ -346,6 +346,7 @@ const dict: Dict = {
   "**dono** ligou o envio de tarefas pelo celular": "**owner** turned on sending tasks from the phone",
   "**dono** desligou o envio de tarefas pelo celular": "**owner** turned off sending tasks from the phone",
   "Essa tarefa pedida pelo celular já foi entregue a outra janela ou já terminou.": "This task asked on the phone was already handed to another window or has already ended.",
+  "A tarefa foi interrompida no computador antes de terminar.": "The task was stopped on the computer before it finished.",
 };
 
 export default dict;

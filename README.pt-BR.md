@@ -126,6 +126,17 @@ Mantenha o Claude Code atualizado (`claude update`). Versões antigas não aceit
 - **Rastro**: cada execução registra modelo, tokens, custo equivalente, tempo, falha e ferramentas usadas.
 - **Aprovação humana e menor privilégio**: cada bot só tem as conexões que você marcou; ações recusadas viram um pedido de acesso.
 
+## Tarefas pelo celular
+
+Do sofá, pelo celular: peça algo a um bot ("faça o relatório da semana") e leia a resposta lá mesmo.
+
+- **Sem servidor no meio.** O celular fala direto com o seu computador pela sua rede Wi-Fi. Nada passa pela internet, não há conta para criar nem servidor para alugar. Fora de casa ainda não funciona.
+- **Duas chaves, as duas em Ajustes → Computador.** Primeiro "Aprovar pelo celular", que dá o endereço e o código para apontar a câmera. Depois "Pedir tarefas aos bots pelo celular", que fica desligada até você ligar. O celular não consegue ligar essa chave, e desligar a aprovação desliga as tarefas também.
+- **O celular só pede; quem trabalha é o computador.** O KodeBots precisa estar aberto no computador. A tarefa roda como uma tarefa digitada lá: o mesmo bot, as mesmas permissões, o mesmo limite diário. Se o bot precisar de uma aprovação, o pedido aparece na mesma página.
+- **O que o celular pode fazer**: ver os bots, enviar uma tarefa de até 2.000 caracteres, acompanhar as tarefas que enviou e ler as respostas. Ele não vê as suas notas, arquivos, histórico, conexões nem ajustes.
+- **Limites**: 5 tarefas na fila por vez e 12 por hora. Uma tarefa que ninguém pegou em 12 horas não começa depois, de surpresa.
+- **Quem consegue usar**: quem tiver o endereço da página e estiver na sua rede consegue pedir trabalho aos bots e aprovar o que eles pedirem. Guarde o endereço só para você; se alguém viu, gere um endereço novo no mesmo painel.
+
 ## Onde ficam os dados
 
 Tudo em `~/.kodebots` (mude com a variável `KODEBOTS_HOME`): bots, conversas, projetos, notas da empresa em arquivos Markdown comuns, registro de uso e lixeira. Nada é enviado a servidores do KodeBots, porque eles não existem. A única consulta externa que o KodeBots faz por conta própria é perguntar ao registro público do npm qual é a versão mais recente do Claude Code. Os modelos do Estúdio local e da busca por significado só são baixados quando você clica em Preparar.
@@ -138,7 +149,7 @@ As credenciais das conexões (tokens, chaves) ficam guardadas cifradas (AES-256-
 - Conexões que pedem login no navegador (OAuth) dependem do login feito pelo próprio Claude Code.
 - O isolamento de comandos (sandbox) do Claude Code não existe no Windows nativo.
 - No macOS e no Linux a chave do cofre de credenciais é um arquivo que só o seu usuário consegue ler; o chaveiro do sistema ainda não é usado.
-- Aprovar pelo celular funciona dentro da sua rede, por http simples: use em uma rede em que você confia.
+- Aprovar e pedir tarefas pelo celular só funcionam dentro da sua rede, por http simples: use em uma rede em que você confia.
 - As regras que mantêm um bot longe dos arquivos em que ele não deve mexer são conferências de cada comando. Sem um sandbox elas reduzem o risco, não acabam com ele.
 - O instalador foi experimentado por uma pessoa só no Windows 11. Os pacotes do macOS e do Linux são montados e abertos por um teste automático em cada sistema e ainda precisam de gente para experimentar em um computador de verdade.
 - Os instaladores não são assinados, então o Windows e o macOS avisam antes de abrir, e não há atualização automática.

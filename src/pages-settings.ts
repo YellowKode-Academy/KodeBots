@@ -696,7 +696,7 @@ export function settingsPage(ctx: Ctx, startTab?: string): HTMLElement {
         },
       );
     },
-    t('A página do celular ganha um campo para pedir uma tarefa a um bot e mostra a resposta quando ele termina. O bot trabalha neste computador, com as mesmas permissões e os mesmos limites de uma tarefa pedida aqui, e o KodeBots precisa estar aberto. Quem tiver o endereço da página e estiver na sua rede Wi-Fi consegue pedir trabalho aos bots: ligue só se o endereço estiver em boas mãos.'),
+    t('A página do celular ganha um campo para pedir uma tarefa a um bot e mostra a resposta quando ele termina. O bot trabalha neste computador, com as mesmas permissões e os mesmos limites de uma tarefa pedida aqui, e o KodeBots precisa estar aberto. Quem tiver o endereço da página e estiver na sua rede Wi-Fi consegue pedir trabalho aos bots e aprovar o que eles pedirem: ligue só se o endereço estiver em boas mãos.'),
   );
   sendToggle.hidden = !s.phone;
   const phoneToggle: HTMLElement = toggle(

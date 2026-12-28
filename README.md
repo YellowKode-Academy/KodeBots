@@ -126,6 +126,17 @@ Keep Claude Code up to date (`claude update`). Old versions do not accept the ne
 - **Trace**: every run records model, tokens, equivalent cost, time, failure and tools used.
 - **Human approval and least privilege**: each bot only has the connections you ticked; denied actions become an access request.
 
+## Tasks from your phone
+
+From the sofa, on your phone: ask a bot for something ("do the weekly report") and read the answer there.
+
+- **No server in between.** The phone talks straight to your computer over your Wi-Fi network. Nothing goes through the internet, there is no account to create and no server to rent. Away from home it does not work yet.
+- **Two switches, both in Settings → Computer.** First "Approve on the phone", which gives the address and the code to point the camera at. Then "Ask the bots for tasks on the phone", which stays off until you turn it on. The phone cannot turn it on, and turning approval off turns it off too.
+- **The phone only asks; the computer does the work.** KodeBots has to be open on the computer. The task runs like one typed there: the same bot, the same permissions, the same daily limit. If the bot needs an approval, the request shows up on the same page.
+- **What the phone can do**: see the bots, send a task of up to 2,000 characters, follow the tasks it sent and read the answers. It cannot see your notes, files, history, connections or settings.
+- **Limits**: 5 tasks waiting at a time and 12 per hour. A task that nobody picked up in 12 hours is not started later by surprise.
+- **Who can use it**: anyone who has the address of the page and is on your network can ask the bots for work and approve what they ask for. Keep the address to yourself; if someone saw it, create a new address in the same panel.
+
 ## Where the data lives
 
 Everything is in `~/.kodebots` (change it with the `KODEBOTS_HOME` variable): bots, conversations, projects, company notes as plain Markdown files, usage records and trash. Nothing is sent to KodeBots servers, because there are none. The only outside call KodeBots makes on its own is asking the public npm registry for the latest Claude Code version. The models of the Local studio and of the search by meaning are downloaded only when you click Prepare.
@@ -138,7 +149,7 @@ The credentials of the connections (tokens, keys) are stored encrypted (AES-256-
 - Connections that need a browser sign-in (OAuth) rely on the sign-in done by Claude Code itself.
 - Claude Code's command isolation (sandbox) does not exist on native Windows.
 - On macOS and Linux the key of the credential vault is a file only your user can read; the system keychain is not used yet.
-- Approving from the phone works inside your network, over plain http: use it on a network you trust.
+- Approving and asking for tasks from the phone work inside your network only, over plain http: use them on a network you trust.
 - The rules that keep a bot away from files it must not touch are checks on each command. Without a sandbox they reduce the risk, they do not remove it.
 - The installer was tried by a person on Windows 11 only. The macOS and Linux packages are built and started by an automated test on each system and still need people to try them on a real desktop.
 - The installers are not signed, so Windows and macOS warn before opening them, and there is no automatic update.

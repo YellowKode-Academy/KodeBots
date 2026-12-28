@@ -466,7 +466,7 @@ describe('a task that needs the owner', () => {
       const now = await one(url, json.id);
       return now.state === 'working' ? null : now;
     }, 8000, 'the task to end');
-    assert.equal(p.state, 'failed');
+    assert.deepEqual([p.state, p.result], ['failed', 'The task was stopped on the computer before it finished.']);
   });
 });
 

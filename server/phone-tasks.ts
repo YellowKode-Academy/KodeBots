@@ -168,20 +168,31 @@ export class PhoneTaskStore {
     this.seen = now;
   }
 
-  private async change<T>(now: number, job: (list: PhoneTask[]) => T): Promise<T> {
+  /** The file as it is, and the line it holds after what time alone changed. */
+  private async read(now: number) {
     const text = await fs.readFile(this.file, 'utf8').catch(() => '');
     let raw: unknown = [];
     try {
       raw = text ? JSON.parse(text) : [];
     } catch {
-      // A torn file is an empty line: nothing in it is started by guessing.
+      // A file that cannot be read is an empty line: nothing in it is started by guessing.
     }
-    const list = sweep((Array.isArray(raw) ? raw : []).map(storedTask).filter((p): p is PhoneTask => !!p), now, this.live);
+    return { text, list: sweep((Array.isArray(raw) ? raw : []).map(storedTask).filter((p): p is PhoneTask => !!p), now, this.live) };
+  }
+
+  private async change<T>(now: number, job: (list: PhoneTask[]) => T): Promise<T> {
+    const { text, list } = await this.read(now);
     const out = job(list);
     const next = JSON.stringify(list, null, 2) + '\n';
     if (next !== text && (text || list.length)) {
       await fs.mkdir(path.dirname(this.file), { recursive: true });
-      await fs.writeFile(this.file, next, 'utf8');
+      // Written beside the file and moved over it: a reading at the same moment sees the old line or the new one, never half of one.
+      const beside = `${this.file}.${process.pid}.tmp`;
+      await fs.writeFile(beside, next, 'utf8');
+      await fs.rename(beside, this.file).catch(async () => {
+        await fs.writeFile(this.file, next, 'utf8');
+        await fs.rm(beside, { force: true }).catch(() => undefined);
+      });
     }
     return out;
   }
@@ -191,9 +202,13 @@ export class PhoneTaskStore {
     return this.change(now, (list) => list.map((p) => ({ ...p })));
   }
 
-  /** Whether one more would be accepted, without adding it: a flood is refused before any other work. */
-  mayAsk(now: number) {
-    return this.change(now, (list) => canAsk(list, now));
+  /**
+   * The same, read without writing, so it needs no turn: the page of the phone asks every few
+   * seconds. `stale` says time changed something that is not on disk yet; `list()` keeps it.
+   */
+  async peek(now: number) {
+    const { text, list } = await this.read(now);
+    return { list, stale: (text || list.length > 0) && JSON.stringify(list, null, 2) + '\n' !== text };
   }
 
   /** A new task in the line, or why it was refused. */

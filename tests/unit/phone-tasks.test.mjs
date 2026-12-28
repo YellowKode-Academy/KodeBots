@@ -1,7 +1,7 @@
 // server/phone-tasks.ts: the rules of a task asked from the phone. What is accepted as a task,
 // how many may wait, what time alone changes, and that a task goes through each moment once.
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { startApp, tempHome } from '../helpers/app.mjs';
@@ -123,7 +123,7 @@ describe('the line on disk', () => {
     for (let i = 0; i < P.MAX_WAITING; i++) assert.equal(typeof (await line.ask('lupa', 'Lupa', `task ${i}`, NOW + i)), 'object');
     const before = readFileSync(file, 'utf8');
     assert.equal(await line.ask('lupa', 'Lupa', 'one more', NOW + 10), 'full');
-    assert.equal(await line.mayAsk(NOW + 10), 'full');
+    assert.equal(P.canAsk((await line.peek(NOW + 10)).list, NOW + 10), 'full');
     assert.equal(readFileSync(file, 'utf8'), before);
     assert.equal(disk().length, P.MAX_WAITING);
   });
@@ -246,6 +246,23 @@ describe('the line on disk', () => {
     assert.equal((await next.list(NOW + P.CLAIM_MS + 1000))[0].state, 'waiting');
     assert.equal((await next.claim(made.id, NOW + P.CLAIM_MS + 2000)).id, made.id);
     assert.equal(await next.claim(made.id, NOW + P.CLAIM_MS + 3000), null);
+  });
+
+  test('looking at the line writes nothing, and says when time changed what is on disk', async () => {
+    const { file, line } = store();
+    assert.deepEqual(await line.peek(NOW), { list: [], stale: false });
+    assert.equal(existsSync(file), false);
+    const made = await line.ask('lupa', 'Lupa', 'Look at me', NOW);
+    const before = readFileSync(file, 'utf8');
+    const now = await line.peek(NOW + 1000);
+    assert.deepEqual([now.list.map((p) => p.id), now.stale], [[made.id], false]);
+    const later = await line.peek(NOW + P.WAIT_MS + 1000);
+    assert.deepEqual([later.list[0].state, later.list[0].why, later.stale], ['failed', 'expired', true]);
+    assert.equal(readFileSync(file, 'utf8'), before, 'not written by a look');
+    await line.list(NOW + P.WAIT_MS + 1000);
+    assert.equal((await line.peek(NOW + P.WAIT_MS + 2000)).stale, false, 'kept by the next change, with the moment it ended');
+    assert.equal(JSON.parse(readFileSync(file, 'utf8'))[0].ended, NOW + P.WAIT_MS + 1000);
+    assert.deepEqual(readdirSync(path.dirname(file)), ['phone-tasks.json'], 'no half-written file is left beside it');
   });
 
   test('a file that is not a list of tasks is an empty line, and nothing in it is started', async () => {
