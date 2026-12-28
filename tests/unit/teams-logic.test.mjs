@@ -1,0 +1,71 @@
+// src/teams-logic.ts: what the ready-teams screen decides, apart from how it is drawn. Whether the
+// coordinator box starts ticked is a decision about who runs the owner's company, so it is a rule
+// with a test and not a line inside a screen.
+import assert from 'node:assert/strict';
+import { after, before, describe, test } from 'node:test';
+import { startApp } from '../helpers/app.mjs';
+import { installFakeDom } from './helpers/fake-dom.mjs';
+
+let app;
+let logic;
+before(async () => {
+  installFakeDom({ locale: 'pt' });
+  app = await startApp();
+  logic = await app.load('/src/teams-logic.ts');
+});
+after(() => app.close());
+
+describe('whether the coordinator box starts ticked', () => {
+  test('a team of the app: only over nobody, or over the starter coordinator nobody touched', () => {
+    assert.equal(logic.bossTicked(true, { boss: '', bossStarter: false }), true, 'nobody coordinates');
+    assert.equal(logic.bossTicked(true, { boss: 'Maestro', bossStarter: true }), true, 'the starter, as it came');
+    assert.equal(logic.bossTicked(true, { boss: 'Maestro', bossStarter: false }), false, 'the starter, with instructions the owner wrote');
+    assert.equal(logic.bossTicked(true, { boss: 'Guia', bossStarter: false }), false, 'a coordinator the owner chose');
+  });
+
+  test('a team from a file: never', () => {
+    for (const now of [{ boss: '', bossStarter: false }, { boss: 'Maestro', bossStarter: true }, { boss: 'Guia', bossStarter: false }]) assert.equal(logic.bossTicked(false, now), false);
+  });
+});
+
+describe('what each choice is said to mean', () => {
+  test('with a coordinator today, both sentences name the two bots', () => {
+    const { ticked, unticked } = logic.bossChoices('Guia', 'Maestro');
+    assert.match(ticked, /^Marcado: Guia passa a receber os seus pedidos .* no lugar de Maestro\.$/);
+    assert.match(unticked, /^Desmarcado: Maestro continua dividindo o trabalho da empresa e passa a conhecer os bots deste time\. Guia trabalha como especialista e não reparte tarefas/);
+  });
+
+  test('with nobody coordinating, the unticked sentence says the company stays without one', () => {
+    const { ticked, unticked } = logic.bossChoices('Guia', '');
+    assert.ok(!ticked.includes('no lugar de'));
+    assert.match(unticked, /^Desmarcado: a empresa continua sem orquestrador, e você manda cada tarefa direto ao bot que deve fazer\. Guia trabalha como especialista/);
+  });
+});
+
+describe('what is said about bots that get another name', () => {
+  test('nothing when no bot is renamed', () => {
+    assert.equal(logic.renameNote([{ name: 'Guia', was: '' }, { name: 'Ponte', was: '' }]), '');
+  });
+
+  test('each renamed bot, from the name in the file to the name here, and that the text still uses the old names', () => {
+    const note = logic.renameNote([{ name: 'Guia 2', was: 'Guia' }, { name: 'Ponte', was: '' }, { name: 'Balcão 3', was: 'Balcão' }]);
+    assert.ok(note.includes('Guia → Guia 2, Balcão → Balcão 3.'));
+    assert.ok(!note.includes('Ponte'));
+    assert.match(note, /ainda fala nos nomes originais/);
+  });
+});
+
+describe('what is said about text nobody could see', () => {
+  test('nothing for a clean file, one character and several', () => {
+    assert.equal(logic.hiddenNote(0), '');
+    assert.match(logic.hiddenNote(1), /retirado: 1 caractere\./);
+    assert.match(logic.hiddenNote(62), /retirado: 62 caracteres\./);
+  });
+
+  test('the instructions a bot file is shown with are the ones that will be stored', () => {
+    const tag = String.fromCodePoint(0xe0041);
+    const seen = logic.readable({ soul: `# Bot\u200b\n\nDo it.${tag}${tag}`, bot: { helpers: [{ name: 'A\u202eB', description: 'x', prompt: 'y' }] }, proofs: [{ ask: 'q\u200b', expect: 'e' }] });
+    assert.equal(seen.soul, '# Bot\n\nDo it.');
+    assert.equal(seen.hidden, 5);
+  });
+});

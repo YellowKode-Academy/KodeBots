@@ -34,8 +34,6 @@ const dict: Dict = {
   "As rotinas chegam desligadas. Você liga cada uma na tela Rotinas, quando quiser.": "Las rutinas llegan apagadas. Enciendes cada una en la pantalla Rutinas, cuando quieras.",
   "A empresa já está perto do máximo de rotinas: só {n} deste time serão criadas.": "La empresa ya está cerca del máximo de rutinas: solo se crearán {n} de este equipo.",
   "Fazer de {name} o orquestrador da empresa.": "Hacer de {name} el coordinador de la empresa.",
-  "Hoje quem recebe os seus pedidos e distribui o trabalho é {current}. Se você não marcar, {current} continua nesse papel e os bots novos entram como colegas.": "Hoy quien recibe tus pedidos y reparte el trabajo es {current}. Si no lo marcas, {current} sigue en ese papel y los bots nuevos entran como colegas.",
-  "Hoje nenhum bot coordena a equipe. O orquestrador recebe os seus pedidos e distribui o trabalho entre os colegas.": "Hoy ningún bot coordina el equipo. El coordinador recibe tus pedidos y reparte el trabajo entre los colegas.",
   "Com este time a empresa passaria do máximo de bots. Exclua os bots que você não usa e tente de novo.": "Con este equipo la empresa pasaría del máximo de bots. Elimina los bots que no usas e inténtalo de nuevo.",
   "O time {name} está pronto": "El equipo {name} está listo",
   "Entraram para a empresa: {bots}. Todos sem conexões e com a autonomia padrão.": "Entraron a la empresa: {bots}. Todos sin conexiones y con la autonomía predeterminada.",
@@ -72,6 +70,13 @@ const dict: Dict = {
   "Vão o nome, a tarefa, o dia e a hora. Quem receber decide se liga.": "Van el nombre, la tarea, el día y la hora. Quien las reciba decide si las enciende.",
   "Este arquivo tinha texto invisível, que foi retirado: 1 caractere. O que você lê aqui é exatamente o que será guardado.": "Este archivo tenía texto invisible, que se quitó: 1 carácter. Lo que lees aquí es exactamente lo que se va a guardar.",
   "Este arquivo tinha texto invisível, que foi retirado: {n} caracteres. O que você lê aqui é exatamente o que será guardado.": "Este archivo tenía texto invisible, que se quitó: {n} caracteres. Lo que lees aquí es exactamente lo que se va a guardar.",
+  "Marcado: {name} passa a receber os seus pedidos e a dividir o trabalho entre todos os bots da empresa, no lugar de {current}.": "Marcado: {name} pasa a recibir tus pedidos y a repartir el trabajo entre todos los bots de la empresa, en lugar de {current}.",
+  "Marcado: {name} passa a receber os seus pedidos e a dividir o trabalho entre todos os bots da empresa.": "Marcado: {name} pasa a recibir tus pedidos y a repartir el trabajo entre todos los bots de la empresa.",
+  "Desmarcado: {current} continua dividindo o trabalho da empresa e passa a conhecer os bots deste time. {name} trabalha como especialista e não reparte tarefas, mesmo que as instruções dele falem em repartir: só o orquestrador da empresa faz isso.": "Sin marcar: {current} sigue repartiendo el trabajo de la empresa y pasa a conocer los bots de este equipo. {name} trabaja como especialista y no reparte tareas, aunque sus instrucciones hablen de repartir: eso solo lo hace el coordinador de la empresa.",
+  "Desmarcado: a empresa continua sem orquestrador, e você manda cada tarefa direto ao bot que deve fazer. {name} trabalha como especialista e não reparte tarefas, mesmo que as instruções dele falem em repartir.": "Sin marcar: la empresa sigue sin coordinador, y tú envías cada tarea directamente al bot que debe hacerla. {name} trabaja como especialista y no reparte tareas, aunque sus instrucciones hablen de repartir.",
+  "Já existem na empresa bots com estes nomes, então os deste time entram com outro nome: {list}. Só o título das instruções de cada um muda. O resto das instruções do time ainda fala nos nomes originais, que nesta empresa são de outros bots: depois de instalar, abra as instruções e troque os nomes que mudaram.": "En la empresa ya hay bots con estos nombres, así que los de este equipo entran con otro nombre: {list}. Solo cambia el título de las instrucciones de cada uno. El resto de las instrucciones del equipo sigue usando los nombres originales, que en esta empresa son de otros bots: después de instalar, abre las instrucciones y cambia los nombres que cambiaron.",
+  "Hoje quem recebe os seus pedidos e divide o trabalho é {current}.": "Hoy quien recibe tus pedidos y reparte el trabajo es {current}.",
+  "Hoje nenhum bot divide o trabalho da empresa.": "Hoy ningún bot reparte el trabajo de la empresa.",
 };
 
 export default dict;

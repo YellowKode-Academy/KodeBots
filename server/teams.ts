@@ -149,6 +149,16 @@ export function readTeam(raw: unknown, readBot: (file: Record<string, unknown>) 
 }
 
 /**
+ * The instructions of a bot that got another name, with their title following it. Only a title that
+ * is the old name changes; the rest of the text is the author's and is not searched. Cut and joined by position.
+ */
+function retitle(soul: string, was: string, name: string): string {
+  const end = soul.indexOf('\n') < 0 ? soul.length : soul.indexOf('\n');
+  const title = /^#\s+(.*?)\s*$/.exec(soul.slice(0, end));
+  return title && foldName(title[1]) === foldName(was) ? `# ${name}${soul.slice(end)}` : soul;
+}
+
+/**
  * The team with the names its bots get in a company that already has bots of `names`. Every name
  * is decided here, in one pass, so a bot is numbered once ("Vendas 2", never "Vendas 2 2"): a name
  * already used by the company or by an earlier bot of the file gets the next number that nobody
@@ -164,7 +174,7 @@ export function settle(team: Team, names: string[]): TeamView {
     const final = taken.has(key) ? freeName(part.name, new Set([...taken, ...ahead.slice(i + 1)])) : part.name;
     taken.add(foldName(final));
     if (!renamed.has(key)) renamed.set(key, final);
-    return { ...part, name: final, was: final === part.name ? '' : part.name };
+    return final === part.name ? { ...part, was: '' } : { ...part, name: final, soul: retitle(part.soul, part.name, final), was: part.name };
   });
   const now = (name: string) => renamed.get(foldName(name)) ?? '';
   return { ...team, boss: now(team.boss), bots, routines: team.routines.map((r) => ({ ...r, bot: now(r.bot) })).filter((r) => r.bot) };
@@ -240,6 +250,8 @@ export interface TeamHost {
   bots(): Promise<{ id: string; name: string }[]>;
   /** Id of the bot that coordinates the company today, or ''. */
   boss(): Promise<string>;
+  /** True while who coordinates is the coordinator every company starts with, with its instructions as they came. */
+  bossStarter(): Promise<boolean>;
   setBoss(id: string): Promise<void>;
   routines(): Promise<Routine[]>;
   saveRoutines(list: Routine[]): Promise<void>;
@@ -269,12 +281,14 @@ function problemText(problem: TeamProblem): string {
 export function teamDesk(host: TeamHost) {
   /** What the screen needs to show a team before it exists, and what today looks like. */
   async function view(team: Team) {
-    const [bots, boss, routines] = await Promise.all([host.bots(), host.boss(), host.routines()]);
+    const [bots, boss, bossStarter, routines] = await Promise.all([host.bots(), host.boss(), host.bossStarter(), host.routines()]);
     return {
       team: settle(team, bots.map((b) => b.name)),
       now: {
         /** Who coordinates the company today. */
         boss: bots.find((b) => b.id === boss)?.name ?? '',
+        /** That coordinator is still the one the company started with, untouched: the owner never chose or wrote it. */
+        bossStarter,
         /** How many more routines fit. */
         routineRoom: Math.max(0, MAX_ROUTINES - routines.length),
         /** False when the company would have more bots than the office holds. */

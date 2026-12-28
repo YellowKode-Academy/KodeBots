@@ -30,3 +30,42 @@ export function readable(file: { soul?: unknown; bot?: { helpers?: unknown }; pr
   for (const p of list(file.proofs)) for (const key of ['ask', 'expect']) shown(p[key], 2000, hidden);
   return { soul, hidden: hidden.n };
 }
+
+/** What the screen is told about who coordinates the company today. */
+export interface BossNow {
+  /** Name of the bot that coordinates, or '' when nobody does. */
+  boss: string;
+  /** That bot is still the coordinator the company started with, with its instructions as they came. */
+  bossStarter: boolean;
+}
+
+/**
+ * Whether the box "make this bot the coordinator" starts ticked. A team of the app takes the place
+ * only of nobody or of the starter coordinator nobody touched: a coordinator the owner chose or
+ * wrote stays until the owner says otherwise. A team from a file never starts ticked.
+ */
+export const bossTicked = (fromApp: boolean, now: BossNow): boolean => fromApp && (!now.boss || now.bossStarter);
+
+/** What each choice of the coordinator box means for this team, in plain words. */
+export function bossChoices(name: string, current: string): { ticked: string; unticked: string } {
+  return {
+    ticked: current
+      ? t('Marcado: {name} passa a receber os seus pedidos e a dividir o trabalho entre todos os bots da empresa, no lugar de {current}.', { name, current })
+      : t('Marcado: {name} passa a receber os seus pedidos e a dividir o trabalho entre todos os bots da empresa.', { name }),
+    unticked: current
+      ? t('Desmarcado: {current} continua dividindo o trabalho da empresa e passa a conhecer os bots deste time. {name} trabalha como especialista e não reparte tarefas, mesmo que as instruções dele falem em repartir: só o orquestrador da empresa faz isso.', { name, current })
+      : t('Desmarcado: a empresa continua sem orquestrador, e você manda cada tarefa direto ao bot que deve fazer. {name} trabalha como especialista e não reparte tarefas, mesmo que as instruções dele falem em repartir.', { name }),
+  };
+}
+
+/**
+ * What the owner is told when bots of the team get another name here. Empty when none does. Only
+ * the title of each bot's instructions follows the new name: the rest of the text is not touched.
+ */
+export function renameNote(bots: { name: string; was: string }[]): string {
+  const list = bots.filter((b) => b.was);
+  if (!list.length) return '';
+  return t('Já existem na empresa bots com estes nomes, então os deste time entram com outro nome: {list}. Só o título das instruções de cada um muda. O resto das instruções do time ainda fala nos nomes originais, que nesta empresa são de outros bots: depois de instalar, abra as instruções e troque os nomes que mudaram.', {
+    list: list.map((b) => `${b.was} → ${b.name}`).join(', '),
+  });
+}

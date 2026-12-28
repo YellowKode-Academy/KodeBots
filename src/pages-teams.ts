@@ -6,7 +6,7 @@ import { h, toast } from './dom';
 import { t } from './i18n';
 import { errorText, field, type Ctx } from './pages';
 import { scheduleText } from './pages-routines';
-import { hiddenNote } from './teams-logic';
+import { bossChoices, bossTicked, hiddenNote, renameNote, type BossNow } from './teams-logic';
 
 interface TeamBot {
   name: string;
@@ -34,7 +34,7 @@ interface TeamRoutine {
 /** A team as the server read it, and what the company looks like today. */
 interface TeamPreview {
   team: { name: string; kind: string; icon: string; description: string; boss: string; bots: TeamBot[]; routines: TeamRoutine[]; hidden: number };
-  now: { boss: string; routineRoom: number; fits: boolean };
+  now: BossNow & { routineRoom: number; fits: boolean };
 }
 
 interface TeamCard {
@@ -154,10 +154,9 @@ export function openTeams(ctx: Ctx) {
   /** Everything the team would create, to be read before it exists. */
   const preview = ({ team, now }: TeamPreview, source: Source) => {
     const fromApp = 'gallery' in source;
-    const bossNow = ctx.state.settings.orchestrator;
-    // A team of the app takes over the coordination only from the starter coordinator or from nobody.
-    // A team from a file never does unless the owner ticks the box.
-    const boss = h('input', { type: 'checkbox', checked: fromApp && (!bossNow || bossNow === 'maestro') });
+    const boss = h('input', { type: 'checkbox', checked: bossTicked(fromApp, now) });
+    const choices = bossChoices(team.boss, now.boss);
+    const renames = renameNote(team.bots);
     const install = h('button.primary', { type: 'button', disabled: !now.fits }, fromApp ? t('Instalar este time') : t('Importar este time'));
     install.onclick = async () => {
       install.disabled = true;
@@ -204,6 +203,7 @@ export function openTeams(ctx: Ctx) {
       ),
       fromApp ? null : h('p.muted', t('Este time veio de um arquivo, não da galeria do KodeBots. Instale só se você confia em quem mandou e depois de ler as instruções de cada bot.')),
       team.hidden ? h('p.tip', hiddenNote(team.hidden)) : null,
+      renames ? h('p.tip', renames) : null,
       h('h3', t('Os bots deste time: {n}', { n: team.bots.length })),
       ...team.bots.map((bot, i) => botBlock(bot, i === 0)),
       h('h3', t('Rotinas sugeridas: {n}', { n: team.routines.length })),
@@ -220,12 +220,12 @@ export function openTeams(ctx: Ctx) {
               'span',
               h('strong', t('Fazer de {name} o orquestrador da empresa.', { name: team.boss })),
               ' ',
-              now.boss
-                ? t('Hoje quem recebe os seus pedidos e distribui o trabalho é {current}. Se você não marcar, {current} continua nesse papel e os bots novos entram como colegas.', { current: now.boss })
-                : t('Hoje nenhum bot coordena a equipe. O orquestrador recebe os seus pedidos e distribui o trabalho entre os colegas.'),
+              now.boss ? t('Hoje quem recebe os seus pedidos e divide o trabalho é {current}.', { current: now.boss }) : t('Hoje nenhum bot divide o trabalho da empresa.'),
             ),
           )
         : null,
+      team.boss ? h('p.muted', choices.ticked) : null,
+      team.boss ? h('p.muted', choices.unticked) : null,
       now.fits ? null : h('p.field-error', t('Com este time a empresa passaria do máximo de bots. Exclua os bots que você não usa e tente de novo.')),
       h('div.row.end', h('button', { type: 'button', onclick: () => void gallery() }, t('← Voltar')), install),
     );

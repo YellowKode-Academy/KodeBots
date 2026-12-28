@@ -55,7 +55,7 @@ describe('the gallery', () => {
     assert.equal(res.json.team.boss, 'Guia');
     assert.deepEqual(res.json.team.bots.map((b) => [b.name, b.was, b.soul]), file.bots.map((b) => [b.bot.name, '', b.soul]));
     assert.deepEqual(res.json.team.routines, file.routines);
-    assert.deepEqual(res.json.now, { boss: 'Maestro', routineRoom: 40, fits: true });
+    assert.deepEqual(res.json.now, { boss: 'Maestro', bossStarter: true, routineRoom: 40, fits: true });
     assert.deepEqual({ bots: await botIds(), routines: await routines(), diary: app.diary(), trash: app.trash() }, before);
   });
 
@@ -265,12 +265,15 @@ describe('exporting a team', () => {
   test('what was exported comes back in as the same team', async () => {
     const file = (await save({ name: 'Round trip', kind: 'Test', description: 'Goes out and comes back.', bots: ['zelo', 'carimbo', 'balcao'], routines: true })).json;
     const seen = (await check(file)).json.team;
-    assert.deepEqual(seen.bots.map((b) => [b.was, b.role, b.soul, b.proofs, b.helpers]), file.bots.map((b) => [b.bot.name, b.bot.role, b.soul, b.proofs, b.bot.helpers]));
+    // The bots are here already, so each one is renamed, and the title of its instructions follows the new name.
+    const body = (soul) => soul.slice(soul.indexOf('\n'));
+    assert.deepEqual(seen.bots.map((b) => [b.was, b.role, body(b.soul), b.proofs, b.helpers]), file.bots.map((b) => [b.bot.name, b.bot.role, body(b.soul), b.proofs, b.bot.helpers]));
+    for (const b of seen.bots) assert.ok(b.soul.startsWith(`# ${b.name}\n`), `${b.name}: the title is the new name`);
     const res = await install({ file });
     assert.equal(res.status, 200, res.text);
     // Exported again from the new bots, it is the same file but for the names that were taken.
     const again = (await save({ name: 'Round trip', kind: 'Test', description: 'Goes out and comes back.', bots: res.json.bots.map((b) => b.id), routines: true })).json;
-    const plain = (f) => ({ ...f, team: { ...f.team, orchestrator: '' }, bots: f.bots.map((b) => ({ ...b, bot: { ...b.bot, name: '' } })), routines: f.routines.map((r) => ({ ...r, bot: '' })) });
+    const plain = (f) => ({ ...f, team: { ...f.team, orchestrator: '' }, bots: f.bots.map((b) => ({ ...b, soul: body(b.soul), bot: { ...b.bot, name: '' } })), routines: f.routines.map((r) => ({ ...r, bot: '' })) });
     assert.deepEqual(plain(again), plain(file));
   });
 });

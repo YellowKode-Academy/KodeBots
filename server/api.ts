@@ -3,9 +3,9 @@
  * under ~/.kodebots and runs the user's own, unmodified Claude Code CLI in
  * headless mode. It never reads, stores or forwards Claude login credentials.
  */
-import { bossMission, bossSeed, seedBots, soulTemplate } from './seeds';
+import { BOSS_ID, bossMission, bossSeed, seedBots, soulTemplate } from './seeds';
 import { installStarterSkills, relocalizeStarterSkills } from './starter';
-import { DEFAULT_LOCALE, isLocale } from '../shared/i18n';
+import { DEFAULT_LOCALE, isLocale, LOCALES } from '../shared/i18n';
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, promises as fs } from 'node:fs';
@@ -1939,6 +1939,15 @@ const teams = teamDesk({
   },
   bots: listBots,
   boss: async () => (await loadSettings()).orchestrator,
+  bossStarter: async () => {
+    if ((await loadSettings()).orchestrator !== BOSS_ID) return false;
+    const soul = (await botSoul(BOSS_ID)).trim();
+    // In any of the languages: the starter bots follow the language only while nobody edited them.
+    return LOCALES.some(({ id }) => {
+      const boss = bossSeed(id);
+      return soulTemplate(id, boss.name, boss.role, bossMission(id)).trim() === soul;
+    });
+  },
   setBoss: async (id) => writeJson(path.join(HOME, 'settings.json'), { ...(await loadSettings()), orchestrator: id }),
   routines: loadRoutines,
   saveRoutines,
@@ -3973,6 +3982,11 @@ async function run(req: IncomingMessage, res: ServerResponse) {
     if (turn.steps.length > 400) turn.steps.shift();
     if (!res.writableEnded && !stopped) res.write(JSON.stringify(ev) + '\n');
   };
+  /** A word from KodeBots to the owner about this run: on the screen now, and in the history of the conversation. */
+  const tell = (text: string) => {
+    emit({ t: 'note', text });
+    turn.steps.push({ bot: bot.id, kind: 'note', text: scrub(text) });
+  };
   const ctx: RunCtx = { claudePath: claude.path, settings, mcps, bots, emit, children, stopped: () => stopped };
   emit({ t: 'session', id: session.id, team: team.length > 0, project: project?.id ?? '' });
 
@@ -4018,6 +4032,11 @@ async function run(req: IncomingMessage, res: ServerResponse) {
       );
       if (stopped) break;
       prompt = t('Resultados da equipe: a resposta de cada colega vem entre marcas. {rule}\n\n{reports}\n\nConfira os resultados, junte o que importa e escreva a resposta final para o dono. Se faltar algo essencial, você pode delegar mais uma vez.', { rule: dataRule(), reports: reports.join('\n\n') });
+    }
+    // Only the coordinator divides work. A specialist that ends its answer asking to hand tasks on
+    // has nobody to hand them to: the owner is told, instead of the block vanishing without a word.
+    if (last.ok && !stopped && bot.id !== settings.orchestrator && blockBody(last.result, 'delegar') !== null) {
+      tell(t('{name} terminou a resposta pedindo para repassar tarefas a outros bots, e nada foi repassado: só o orquestrador da empresa divide o trabalho. Para {name} dividir o trabalho, escolha-o como orquestrador na página dele, na aba "Como trabalha".', { name: bot.name }));
     }
     turn.ok = last.ok && !stopped;
     turn.result = stopped ? t('Interrompido por você.') : scrub(visible(last.result));

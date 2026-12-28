@@ -325,6 +325,7 @@ const dict: Dict = {
   "a instalação do time \"{name}\" não terminou e nada dele ficou na empresa": "the installation of the team \"{name}\" did not finish and nothing of it stayed in the company",
   "O time não pôde ser instalado agora, e o que chegou a ser criado foi desfeito: os bots dele foram para a lixeira e nenhuma rotina ficou. Feche os programas que estejam usando a pasta de dados e tente de novo.": "The team could not be installed now, and what had been created was undone: its bots went to the trash and no routine stayed. Close the programs that are using the data folder and try again.",
   "o bot {name} não pôde ser criado por inteiro, e o que chegou a ser gravado dele foi para a lixeira (trash/{file})": "the bot {name} could not be created whole, and what had been written of it went to the trash (trash/{file})",
+  "{name} terminou a resposta pedindo para repassar tarefas a outros bots, e nada foi repassado: só o orquestrador da empresa divide o trabalho. Para {name} dividir o trabalho, escolha-o como orquestrador na página dele, na aba \"Como trabalha\".": "{name} ended the answer asking to hand tasks on to other bots, and nothing was handed on: only the coordinator of the company divides the work. For {name} to divide the work, choose it as the coordinator on its page, in the \"How it works\" tab.",
 };
 
 export default dict;
