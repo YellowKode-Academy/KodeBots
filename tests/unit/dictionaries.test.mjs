@@ -6,7 +6,7 @@ import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { ROOT, startApp } from '../helpers/app.mjs';
 
-const AREAS = ['shell', 'bots', 'settings', 'work', 'connections', 'modes', 'tour', 'extras', 'routines'];
+const AREAS = ['shell', 'bots', 'settings', 'work', 'connections', 'modes', 'tour', 'extras', 'routines', 'phone'];
 const LOCALES = ['en', 'es'];
 /** Every dictionary file: the screen areas plus what the server sends to the screen. */
 const FILES = [...AREAS.map((area) => ({ area, file: (locale) => `src/locales/${locale}/${area}.ts` })), { area: 'server', file: (locale) => `shared/locales/server.${locale}.ts` }];

@@ -52,6 +52,8 @@ interface JobOpts {
   session?: string;
   /** The routine this task is a run of: it starts a conversation of its own and reports back to the routine. */
   routine?: string;
+  /** The task asked from the phone this is the run of: it starts a conversation of its own and the phone is told how it went. */
+  phoneTask?: string;
 }
 /** Conversation the next task continues, if any. */
 let current: { id: string; bot: string; title: string } | null = null;
@@ -567,8 +569,8 @@ async function delegate(id: string, task: string, opts: JobOpts = {}): Promise<b
     });
   }
   const controller = new AbortController();
-  const session = opts.session ?? (!opts.taskId && !opts.routine && current?.bot === id ? current.id : undefined);
-  const project = opts.project ?? (opts.taskId || opts.routine ? '' : askProject.value);
+  const session = opts.session ?? (!opts.taskId && !opts.routine && !opts.phoneTask && current?.bot === id ? current.id : undefined);
+  const project = opts.project ?? (opts.taskId || opts.routine || opts.phoneTask ? '' : askProject.value);
   jobs.set(id, controller);
   refreshBar();
   const engaged = new Set([id]);
@@ -696,7 +698,7 @@ async function delegate(id: string, task: string, opts: JobOpts = {}): Promise<b
   };
 
   try {
-    await api.run({ bot: id, task, project: session ? undefined : project || undefined, session, taskId: opts.taskId, routine: opts.routine }, onEvent, controller.signal);
+    await api.run({ bot: id, task, project: session ? undefined : project || undefined, session, taskId: opts.taskId, routine: opts.routine, phoneTask: opts.phoneTask }, onEvent, controller.signal);
   } catch (e) {
     if (controller.signal.aborted) ui.log(null, t('Você parou {name}', { name: lead.def.name }), { kind: 'denied' });
     else ui.log(null, t('Falhou: {message}', { message: e instanceof Error ? e.message : t('erro') }), { kind: 'denied' });
@@ -951,6 +953,39 @@ async function tickRoutines() {
   routinesBusy = false;
 }
 setInterval(() => void tickRoutines(), 30_000);
+
+/**
+ * Tasks asked from the phone. The server keeps the line and hands each task to one window only;
+ * that window runs it through the same line as any other task, with the bot's own permissions.
+ */
+let phoneBusy = false;
+let phoneTimer = 0;
+async function tickPhone() {
+  if (phoneBusy) return;
+  phoneBusy = true;
+  let on = false;
+  try {
+    if (!demoOn && state?.claude.found) {
+      const line = await api.phoneTasks();
+      on = line.on;
+      // A bot that is busy here keeps its task in the line, where the phone sees it waiting.
+      for (const p of line.waiting.filter((x) => stage.bots.has(x.bot) && !jobs.has(x.bot))) {
+        const got = await api.claimPhoneTask(p.id).catch(() => ({ taken: false, task: undefined }));
+        if (!got.taken || !got.task) continue;
+        const name = stage.bot(p.bot).def.name;
+        toast(t('Chegou uma tarefa pelo celular. {name} vai fazer agora.', { name }));
+        ui.log(null, t('📱 Tarefa pedida pelo celular para {name}.', { name }), { kind: 'task' });
+        void delegate(got.task.bot, got.task.task, { phoneTask: got.task.id });
+      }
+    }
+  } catch {
+    // The server is restarting: the next reading tries again.
+  }
+  phoneBusy = false;
+  // Often while the owner has it turned on; now and then otherwise, to notice when it is turned on.
+  clearTimeout(phoneTimer);
+  phoneTimer = window.setTimeout(() => void tickPhone(), on ? 5000 : 30_000);
+}
 void loadNotices();
 
 reload()
@@ -972,6 +1007,7 @@ reload()
     void syncRequests();
     // A moment missed while KodeBots was closed is picked up as soon as it opens.
     void tickRoutines();
+    void tickPhone();
     const params = new URLSearchParams(location.search);
     const view = params.get('view');
     if (view) go(view, params.get('arg') ?? undefined, false);
