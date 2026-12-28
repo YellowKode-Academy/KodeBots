@@ -74,6 +74,14 @@ describe('a plain run', () => {
     assert.deepEqual(call.markers, { CLAUDECODE: 'not set', CLAUDE_CODE_ENTRYPOINT: 'not set', CLAUDE_CODE_SSE_PORT: 'not set' });
   });
 
+  test('the Node.js that runs KodeBots is the last place the bot looks for node', () => {
+    // On a computer with no Node.js of its own, an automation written as "node script" still finds one.
+    assert.ok(call.nodeAt.at >= 0, 'it is on the search path');
+    // Where the system's own folder holds Node.js (a Linux with Node.js from its packages) it was there already, in its own place.
+    const system = process.platform === 'win32' ? [] : ['/usr/bin', '/bin'];
+    if (!system.includes(path.dirname(process.execPath))) assert.equal(call.nodeAt.at, call.nodeAt.of - 1);
+  });
+
   test('the run is stored in the history', async () => {
     const list = (await app.call('GET', 'sessions')).json;
     const s = list.find((x) => x.id === r.sessionId);

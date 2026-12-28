@@ -233,6 +233,11 @@ const dict: Dict = {
   'Monte a frase: quando algo acontecer, rodar um comando. No Claude Code isso se chama hook. Se o comando terminar com erro de código 2 antes de uma ferramenta, a ação do bot é barrada.':
     "Build the sentence: when something happens, run a command. In Claude Code this is called a hook. If the command ends with error code 2 before a tool, the bot's action is stopped.",
   'Chaves gerais': 'General switches',
+  "Fechar o KodeBots": "Close KodeBots",
+  "Fechar a janela das telas não desliga o KodeBots: ele continua aberto neste computador. Use este botão para desligar de verdade. Para voltar, abra o KodeBots pelo ícone.": "Closing the window of the screens does not turn KodeBots off: it stays open on this computer. Use this button to really turn it off. To come back, open KodeBots by its icon.",
+  "Há bots trabalhando agora. Fechar o KodeBots interrompe o trabalho deles. Fechar mesmo assim?": "Bots are working right now. Closing KodeBots interrupts their work. Close anyway?",
+  "O KodeBots foi fechado": "KodeBots was closed",
+  "Você já pode fechar esta janela. Para usar de novo, abra o KodeBots pelo ícone.": "You can close this window now. To use it again, open KodeBots by its icon.",
 };
 
 export default dict;

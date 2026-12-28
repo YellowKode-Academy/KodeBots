@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key><string>KodeBots</string>
+  <key>CFBundleDisplayName</key><string>KodeBots</string>
+  <key>CFBundleIdentifier</key><string>com.yellowkode.kodebots</string>
+  <key>CFBundleExecutable</key><string>KodeBots</string>
+  <key>CFBundleIconFile</key><string>KodeBots</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+  <key>CFBundleShortVersionString</key><string>@VERSION@</string>
+  <key>CFBundleVersion</key><string>@VERSION@</string>
+  <key>LSMinimumSystemVersion</key><string>13.5</string>
+  <!-- KodeBots shows itself in a browser window and has no window of its own: without this, its icon would bounce in the Dock without end. The program started here opens KodeBots in the background and leaves, so every click on the icon shows the window again; KodeBots is closed in the app, in Settings. -->
+  <key>LSUIElement</key><true/>
+  <!-- The program macOS starts is a script, which says nothing about the processor it is for: without this, a Mac with an Apple chip can ask to install Rosetta. -->
+  <key>LSArchitecturePriority</key><array><string>arm64</string></array>
+  <key>NSHighResolutionCapable</key><true/>
+</dict>
+</plist>

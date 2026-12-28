@@ -174,6 +174,8 @@ export interface State {
   skills: SkillInfo[];
   /** Bots with a task running right now. */
   busy: string[];
+  /** True in the installed app, where the owner closes KodeBots from the screen. */
+  canClose?: boolean;
   bots: BotRec[];
   mcps: McpRec[];
   /** The vault of the connections' credentials: `ok` is false when this computer cannot open it. */
@@ -460,6 +462,8 @@ export const api = {
   answerRequest: (id: string, yes: boolean) => call<{ ok: boolean }>('POST', `requests/${id}`, { yes }),
   /** Takes an answered request away to carry it out. Only one page gets `taken`. */
   takeRequest: (id: string) => call<{ taken: boolean; request: OwnerRequest | null }>('DELETE', `requests/${id}`),
+  /** Closes the installed app. Refused with the list of busy bots unless `force` is given. */
+  quit: (force = false) => call<{ ok: boolean }>('POST', 'quit', { force }),
   phone: () => call<PhoneStatus>('GET', 'phone'),
   /** A new secret address for the phone page; the old one stops working. */
   rotatePhone: () => call<PhoneStatus>('POST', 'phone', {}),

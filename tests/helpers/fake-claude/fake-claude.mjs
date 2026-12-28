@@ -66,6 +66,14 @@ const record = {
   stdin,
   // Only whether the parent-session markers leaked into the child, never a value.
   markers: Object.fromEntries(['CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_CODE_SSE_PORT'].map((k) => [k, k in process.env ? 'set' : 'not set'])),
+  // Where in this program's search path the folder of the Node.js that runs KodeBots is (-1: nowhere), and how long the path is.
+  nodeAt: (() => {
+    const key = Object.keys(process.env).find((k) => k.toLowerCase() === 'path');
+    const dirs = String(key ? process.env[key] : '').split(path.delimiter).filter(Boolean);
+    const tidy = (p) => path.resolve(p).toLowerCase();
+    const at = process.env.KB_FAKE_NODE ? dirs.findIndex((d) => tidy(d) === tidy(path.dirname(process.env.KB_FAKE_NODE))) : -1;
+    return { at, of: dirs.length };
+  })(),
   finished: 0,
   // What Claude Code would read at this moment: these files may be gone when the run ends.
   mcpConfig: readJsonArg('--mcp-config'),

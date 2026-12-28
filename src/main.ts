@@ -116,6 +116,8 @@ async function reload() {
   const pill = $('cc-status');
   pill.classList.toggle('missing', !state.claude.found);
   $('cc-text').textContent = state.claude.found ? `Claude Code ${state.claude.version.split(' ')[0]}` : t('Claude Code não encontrado');
+  // Opened by its icon, KodeBots has no window of its own to close: the way out stays in sight.
+  $('quit').hidden = !state.canClose;
   drawContext();
 }
 
@@ -829,6 +831,14 @@ $('stage').addEventListener('click', (e) => {
   showBotCard(bot.def.id);
 });
 
+// The button only leads to the panel that explains and asks; nothing is closed from the menu itself.
+$('quit').addEventListener('click', () => {
+  go('settings', 'computer');
+  // The panels above are filled a moment after the screen is drawn, which pushes this one down: shown again once they are.
+  const show = () => document.getElementById('close-app')?.scrollIntoView({ block: 'center' });
+  show();
+  setTimeout(show, 700);
+});
 $('fullscreen').addEventListener('click', () => {
   if (document.fullscreenElement) void document.exitFullscreen();
   else void document.documentElement.requestFullscreen();

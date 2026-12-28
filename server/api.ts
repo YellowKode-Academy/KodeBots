@@ -20,7 +20,7 @@ import { newToken, PhoneDoor } from './phone';
 import { qr } from '../shared/qr';
 import { asQuery, embed, EMBED_BYTES, hybrid, meaningStatus, pullModel, VectorIndex, type Found } from './vectors';
 import { cleanName, listNotes, notePath, readNote, writeNote } from './notes';
-import { asData, blockBody, cmdLine, dataRule, gate, realInside, UnsafeArgument, visible } from './safe';
+import { asData, blockBody, cmdLine, dataRule, gate, realInside, runtimeLast, UnsafeArgument, visible } from './safe';
 import { bm25, collect, newer, overlap, recallAtK, routeModel } from './smart';
 import { dueSlot, MAX_ROUTINES, nextSlot, rescheduled, shapeRoutine, storedRoutine, type Routine, type RoutineLast } from './routines';
 import { buildSettings, BUILTIN_TOOLS, FLAG_KEYS, HOOK_EVENTS, ownFilesDeny, RECIPES, rulePath, type CustomHook, type McpPerm } from '../shared/build';
@@ -508,6 +508,11 @@ class BadRequest extends Error {
   }
 }
 
+/** Removes the connection files written for a run: they hold the credentials in clear while a bot works. */
+async function clearRunSecrets() {
+  for (const f of await fs.readdir(RUN_DIR).catch(() => [] as string[])) if (f.endsWith('.mcp.json') && f !== 'empty.mcp.json') await fs.rm(path.join(RUN_DIR, f), { force: true, maxRetries: 3, retryDelay: 100 }).catch(() => undefined);
+}
+
 let seeded: Promise<void> | null = null;
 function ensureSeed() {
   seeded ??= (async () => {
@@ -515,7 +520,7 @@ function ensureSeed() {
     // The path as the disk spells it, which is how Claude Code compares it with the deny rules.
     realHome = await fs.realpath(HOME).catch(() => HOME);
     // Connection files that a crash or an older version left behind hold credentials.
-    for (const f of await fs.readdir(RUN_DIR).catch(() => [] as string[])) if (f.endsWith('.mcp.json') && f !== 'empty.mcp.json') await fs.rm(path.join(RUN_DIR, f), { force: true }).catch(() => undefined);
+    await clearRunSecrets();
     await writeHookScripts();
     const { locale, phone: phoneOn } = await loadSettings();
     await sealPlainSecrets();
@@ -1228,13 +1233,21 @@ function launch(file: string, args: string[], viaCmd = needsShell(file)): { file
 }
 const where = (name: string) => exec(process.platform === 'win32' ? 'where' : 'which', [name]).then((out) => out.split(/\r?\n/).map((l) => l.trim()).filter(Boolean));
 
+/**
+ * Where the official installer puts Claude Code (code.claude.com/docs/en/setup). On Windows it does
+ * not add that folder to the search path, and an app opened by its icon on macOS or Linux does not
+ * get it either: without this, the owner would be told to install what is already installed.
+ */
+const claudeHomePlace = () => path.join(os.homedir(), '.local', 'bin', process.platform === 'win32' ? 'claude.exe' : 'claude');
+
 async function findClaude() {
   // A miss is only remembered for a moment, so a slow first look does not stick.
   if (claudeCache && Date.now() - claudeCache.at < (claudeCache.value ? 30_000 : 2_000)) return claudeCache.value;
   let value: { path: string; version: string } | null = null;
   try {
-    const found = await where('claude');
-    const p = found.find((f) => /\.exe$/i.test(f)) ?? found.find(needsShell) ?? found[0];
+    const found = await where('claude').catch(() => [] as string[]);
+    // The search path comes first; the installer's own folder is only looked at when it has nothing.
+    const p = found.find((f) => /\.exe$/i.test(f)) ?? found.find(needsShell) ?? found[0] ?? ((await exists(claudeHomePlace())) ? claudeHomePlace() : undefined);
     if (p) {
       const probe = launch(p, ['--version']);
       const version = await exec(probe.file, probe.args, probe.shell);
@@ -1300,13 +1313,19 @@ function stopTree(child: ChildProcess) {
   child.kill();
 }
 
+/** Every Claude Code this app started that is still running, so closing the app does not leave one working with nobody watching. */
+const liveClaude = new Set<ChildProcess>();
+
 /** Runs the installed CLI. Only flags and paths go on the command line; the prompt goes through stdin. */
 function spawnClaude(claudePath: string, args: string[], cwd: string, stdin: string | null): ChildProcess {
-  const env = { ...process.env };
+  // The Node.js that runs KodeBots is the last place the bot's terminal looks for `node`.
+  const env = { ...runtimeLast(process.env, path.dirname(process.execPath)) };
   // Markers of a parent Claude Code session; the child must start as its own session.
   for (const k of ['CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_CODE_SSE_PORT']) delete env[k];
   const run = launch(claudePath, args);
   const child = spawn(run.file, run.args, { cwd, env, shell: run.shell, windowsHide: true });
+  liveClaude.add(child);
+  for (const event of ['close', 'error']) child.once(event, () => liveClaude.delete(child));
   if (stdin !== null) child.stdin?.end(stdin);
   return child;
 }
@@ -1316,7 +1335,7 @@ function spawnClaude(claudePath: string, args: string[], cwd: string, stdin: str
  * A function, not a constant: the reasons are written in the owner's language at the moment they are asked for.
  */
 const toolList = (): { id: string; label: string; why: string; url?: string }[] => [
-  { id: 'node', label: 'Node.js', why: t('sem ele o KodeBots não abre e as conexões locais (Navegador, Arquivos) não funcionam'), url: 'https://nodejs.org/' },
+  { id: 'node', label: 'Node.js', why: t('sem ele as conexões locais (Navegador, Arquivos) não funcionam'), url: 'https://nodejs.org/' },
   { id: 'git', label: 'Git', why: t('guardar versões do trabalho dos bots'), url: 'https://git-scm.com/downloads' },
   { id: 'python', label: 'Python', why: t('scripts e análise de dados'), url: 'https://www.python.org/downloads/' },
   { id: 'uvx', label: 'uv', why: t('sem ele as conexões em Python não funcionam (voz, transcrição de áudio)'), url: 'https://docs.astral.sh/uv/getting-started/installation/' },
@@ -1867,6 +1886,15 @@ async function companyPending() {
 /** Requests that wait for a model or for a program. They do not hold the line of the short writes. */
 const LONG_ROUTES = new Set(['POST run', 'POST draft', 'POST mcps/:id/login', 'POST mcps/:id/tools', 'POST studio', 'POST meaning', 'POST bots/:id/golden']);
 
+/**
+ * How the installed app closes itself, given by the server that started it. Empty while the
+ * screens are served by the development tools: a page must not be able to stop those.
+ */
+let closeApp: (() => void) | null = null;
+export function onClose(fn: (() => void) | null) {
+  closeApp = fn;
+}
+
 export async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
   // Only this machine's own page may call the API (blocks other sites, other local ports and DNS rebinding).
   const pass = gate(req.method ?? 'GET', req.headers);
@@ -1925,6 +1953,8 @@ async function answer(req: IncomingMessage, res: ServerResponse, url: URL, parts
         claudeTools: await readJson<string[]>(TOOLS_FILE, BUILTIN_TOOLS),
         skills: await listSkills(),
         busy: [...busyBots],
+        // True in the installed app, where the owner closes KodeBots from the screen.
+        canClose: !!closeApp,
         bots,
         mcps: mcps.map(maskMcp),
         // False when the key of the credential vault cannot be opened by this user on this computer.
@@ -2484,6 +2514,22 @@ async function answer(req: IncomingMessage, res: ServerResponse, url: URL, parts
         await dropRunFile(bot.id);
       }
       return send(res, 200, { ok: true });
+    }
+
+    case 'POST quit': {
+      // The owner closes the app from the screen: opened by its icon, it has no window of its own to close.
+      const stop = closeApp;
+      if (!stop) return send(res, 409, { error: t('Aqui o KodeBots não foi aberto como aplicativo. Para fechar, feche a janela do terminal em que ele está rodando.') });
+      const body = await readBody(req);
+      if (busyBots.size && body.force !== true) return send(res, 409, { error: t('Há bots trabalhando agora. Fechar o KodeBots interrompe o trabalho deles.'), busy: [...busyBots] });
+      // Work that is interrupted is stopped for real, and the credentials written for it do not stay on the disk.
+      for (const child of liveClaude) stopTree(child);
+      await clearRunSecrets();
+      await diary(t('o KodeBots foi fechado pela tela (Ajustes → Computador)'));
+      send(res, 200, { ok: true });
+      // After the answer is on its way, so the screen can say goodbye.
+      setTimeout(stop, 300);
+      return;
     }
 
     case 'POST keyring': {
@@ -3458,14 +3504,37 @@ async function prepareMeaning(res: ServerResponse) {
   res.end();
 }
 
+// What a version looks like. The answer comes from outside, and it ends up in a notice: anything else is dropped.
+const VERSION_RE = /^\d{1,6}\.\d{1,6}\.\d{1,6}(-[0-9A-Za-z.]{1,24})?$/;
+/** The newest Claude Code, read from the public npm registry over https. Empty when there is no answer. */
+async function registryVersion(): Promise<string> {
+  const base = String(process.env.KODEBOTS_REGISTRY_URL || 'https://registry.npmjs.org').replace(/\/+$/, '');
+  try {
+    // Nothing about this computer or its owner goes in the request: one fixed address, no body, no redirect followed.
+    const res = await fetch(`${base}/@anthropic-ai/claude-code/latest`, { headers: { Accept: 'application/json' }, redirect: 'error', signal: AbortSignal.timeout(10_000) });
+    if (!res.ok) return '';
+    const version = String(((await res.json()) as { version?: unknown } | null)?.version ?? '');
+    return VERSION_RE.test(version) ? version : '';
+  } catch {
+    return '';
+  }
+}
+
 let latestCache: { at: number; version: string } | null = null;
 /** Newest published Claude Code, asked to the public npm registry at most twice a day. */
 async function latestClaude(): Promise<string> {
   const file = path.join(HOME, 'latest-claude.json');
-  latestCache ??= await readJson<{ at: number; version: string } | null>(file, null);
+  if (!latestCache) {
+    // The file is in the data folder, where a bot can write: what it says is checked like an answer from outside.
+    const kept = await readJson<{ at?: unknown; version?: unknown } | null>(file, null);
+    if (kept && typeof kept.at === 'number' && kept.at <= Date.now() && typeof kept.version === 'string' && VERSION_RE.test(kept.version)) latestCache = { at: kept.at, version: kept.version };
+  }
   if (latestCache && Date.now() - latestCache.at < 12 * 3_600_000) return latestCache.version;
-  const version = await exec('npm', ['view', '@anthropic-ai/claude-code', 'version'], true, 20_000).then((v) => v.trim(), () => '');
-  if (/^\d+\.\d+\.\d+/.test(version)) {
+  // One fixed line for the terminal, with nothing from outside in it (npm is a .cmd on Windows, so it needs one).
+  let version = await exec('npm view @anthropic-ai/claude-code version', [], true, 20_000).then((v) => v.trim(), () => '');
+  // KodeBots installed with its own Node.js has no npm to ask: the same public registry is asked directly.
+  if (!VERSION_RE.test(version)) version = await registryVersion();
+  if (VERSION_RE.test(version)) {
     latestCache = { at: Date.now(), version };
     await writeJson(file, latestCache);
   }

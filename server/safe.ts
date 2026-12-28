@@ -8,6 +8,33 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { t } from './i18n';
 
+// ---------- the search path of a program KodeBots starts ----------
+
+/**
+ * The environment for Claude Code, with the folder of the Node.js that runs KodeBots at the END
+ * of the search path. A computer where KodeBots came with its own Node.js has no `node` of its
+ * own, and an automation written as "node script" must still find one, or the guard would not
+ * run. A `node` the owner installed stays first, so nothing changes where there is one.
+ */
+export function runtimeLast(env: NodeJS.ProcessEnv, runtimeDir: string, platform: string = process.platform): NodeJS.ProcessEnv {
+  const win = platform === 'win32';
+  const sep = win ? ';' : ':';
+  // Windows reads the name in any case ("Path"); the first one found is the one kept.
+  const keys = Object.keys(env).filter((k) => (win ? k.toLowerCase() === 'path' : k === 'PATH'));
+  const key = keys[0] ?? (win ? 'Path' : 'PATH');
+  const same = (dir: string) => {
+    const tidy = (p: string) => p.replace(/[\\/]+$/, '');
+    return win ? tidy(dir).toLowerCase() === tidy(runtimeDir).toLowerCase() : tidy(dir) === tidy(runtimeDir);
+  };
+  const dirs = String(env[key] ?? '').split(sep).filter(Boolean);
+  // A folder whose name holds the separator cannot be written in the list: it is left out.
+  if (!runtimeDir || runtimeDir.includes(sep) || dirs.some(same)) return env;
+  const out = { ...env };
+  for (const k of keys.slice(1)) delete out[k];
+  out[key] = [...dirs, runtimeDir].join(sep);
+  return out;
+}
+
 // ---------- who may call the API ----------
 
 const LOCAL_HOST = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;

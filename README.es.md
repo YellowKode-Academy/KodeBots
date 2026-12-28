@@ -22,11 +22,35 @@ Las tareas del video son reales: cada una corrió en un Claude Code de verdad, y
 | <img src="docs/screenshots/notebook.webp" alt="Un informe semanal escrito por un bot, en el cuaderno"><br>**Cuaderno.** Las notas de la empresa, en Markdown. Los bots leen y escriben ahí, y tú también. | <img src="docs/screenshots/routines.webp" alt="Cuatro rutinas con sus horarios"><br>**Rutinas.** Trabajo que se repite solo, a la hora que elegiste. |
 | <img src="docs/screenshots/bots.webp" alt="Los cuatro bots iniciales"><br>**Bots.** Cada uno con un trabajo, instrucciones, conexiones y una carpeta propia. | <img src="docs/screenshots/connections.webp" alt="La pantalla de conexiones con el Estudio local"><br>**Conexiones.** Las herramientas que tu empresa ya usa, y un estudio de voz y video en tu computadora. |
 
+## Instalar
+
+Descarga el archivo de tu sistema en la [versión más reciente](https://github.com/YellowKode-Academy/KodeBots/releases/latest). Trae todo lo que KodeBots necesita para abrir: no instalas Node.js.
+
+| Sistema | Archivo | Qué hacer |
+|---|---|---|
+| Windows 10 u 11 | `KodeBots-Setup-…exe` | Ábrelo. Se instala solo para tu usuario, no pide contraseña de administrador y pone el icono de KodeBots en el Escritorio y en el menú Inicio. |
+| Mac con chip de Apple (M1 o más nuevo) | `KodeBots-…-macos-arm64.zip` | Abre el zip y arrastra KodeBots a Aplicaciones. |
+| Linux (Intel o AMD de 64 bits) | `kodebots-…-linux-x64.tar.gz` | Descomprímelo y ejecuta `./kodebots/install.sh`. KodeBots va al menú de aplicaciones. |
+
+Antes de la primera tarea, instala [Claude Code](https://code.claude.com/docs/en/setup) e inicia sesión en tu cuenta desde él. KodeBots nunca inicia sesión por ti: usa el Claude Code que está en tu computadora.
+
+Conviene saber:
+
+- **El aviso al abrirlo.** Los archivos todavía no están firmados, así que el sistema no sabe quién los hizo. En Windows aparece un cuadro azul que dice "Windows protegió su PC": haz clic en **Más información** y luego en **Ejecutar de todas formas**. En Mac el sistema dice que no puede verificar la aplicación: abre **Ajustes del Sistema → Privacidad y seguridad** y haz clic en **Abrir igualmente**. Para estar seguro de que el archivo es el publicado aquí, compáralo con el archivo `SHA256SUMS` de la misma versión.
+- **Si Windows lo bloquea sin la opción "Ejecutar de todas formas".** Algunas computadoras con Windows 11 tienen activado el Control inteligente de aplicaciones, que detiene los instaladores sin firma y no ofrece salida. Prueba la versión sin instalar nada, más abajo; todavía no pudimos confirmarlo en una computadora así.
+- **Para abrirlo y cerrarlo.** El icono abre KodeBots en segundo plano y muestra su ventana; hacer clic en el icono otra vez muestra la ventana otra vez. KodeBots sigue funcionando después de que cierras esa ventana. Para apagarlo, haz clic en **Cerrar** al final del menú lateral, o abre **Ajustes → Computadora → Cerrar KodeBots**.
+- **Tus datos se quedan.** Bots, notas e historial viven en la carpeta `.kodebots` de tu carpeta de usuario. Instalar una versión nueva sobre la anterior, o quitar KodeBots, no la toca.
+- **Versiones nuevas.** KodeBots no se actualiza solo. Descarga el archivo nuevo e instálalo sobre el anterior.
+- **Qué trae dentro.** KodeBots y el [Node.js](https://nodejs.org/) oficial, sin cambios, que es lo que lo hace funcionar. Las conexiones del catálogo que empiezan con `npx` siguen necesitando Node.js instalado en la computadora.
+- **Mac y Linux.** Estos dos paquetes se arman y se abren con una prueba automática en cada sistema, pero nadie los ha probado todavía en una computadora de verdad. Si algo sale mal, [cuéntanos](https://github.com/YellowKode-Academy/KodeBots/issues).
+
+Windows también tiene una versión sin instalar nada: descomprime `KodeBots-…-windows-x64.zip` donde quieras y abre `KodeBots.cmd`.
+
 ## Qué necesitas tener instalado
 
 | Programa | Para qué | Sin él |
 |---|---|---|
-| [Node.js 20 o más nuevo](https://nodejs.org/) | ejecuta KodeBots y las conexiones locales | KodeBots no abre |
+| [Node.js 20 o más nuevo](https://nodejs.org/) | ejecuta KodeBots desde el código fuente, y las conexiones locales que empiezan con `npx` | desde el código fuente, KodeBots no abre. La [aplicación instalada](#instalar) trae el suyo |
 | [Claude Code](https://code.claude.com/docs/en/setup), con tu cuenta iniciada | es quien realiza las tareas de los bots | KodeBots abre, pero ningún bot trabaja |
 
 Opcionales. KodeBots funciona sin ellos y muestra en **Ajustes → Computadora** qué falta y qué deja de funcionar:
@@ -45,7 +69,9 @@ KodeBots trae una conexión propia para voz (Kokoro), transcripción (Whisper), 
 
 Si prefieres no instalar nada, la conexión **ElevenLabs** del catálogo hace narración con voz en su nube.
 
-## Cómo ejecutarlo
+## Cómo ejecutarlo desde el código fuente
+
+Para quien quiere cambiar KodeBots o seguir su desarrollo. Para solo usarlo, mira [Instalar](#instalar).
 
 ```bash
 git clone https://github.com/YellowKode-Academy/KodeBots.git
@@ -112,7 +138,8 @@ Las credenciales de las conexiones (tokens, llaves) se guardan cifradas (AES-256
 - En macOS y Linux la llave de la bóveda de credenciales es un archivo que solo tu usuario puede leer; todavía no se usa el llavero del sistema.
 - Aprobar por el celular funciona dentro de tu red, por http simple: úsalo en una red en la que confíes.
 - Las reglas que mantienen a un bot lejos de los archivos que no debe tocar son revisiones de cada comando. Sin un sandbox reducen el riesgo, no lo eliminan.
-- La aplicación (`npm start`) y el icono se probaron en Windows; las formas de macOS y Linux siguen el formato documentado de cada sistema y todavía necesitan que alguien las pruebe.
+- El instalador fue probado por una persona solo en Windows 11. Los paquetes de macOS y Linux se arman y se abren con una prueba automática en cada sistema y todavía necesitan que alguien los pruebe en una computadora de verdad.
+- Los instaladores no están firmados, así que Windows y macOS avisan antes de abrirlos, y no hay actualización automática.
 - Los objetivos guiados entregan guiones, textos, planes y prototipos. Producir el archivo de video o de audio depende de una herramienta conectada.
 
 ## Contribuir

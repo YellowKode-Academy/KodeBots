@@ -1,0 +1,5 @@
+#!/bin/sh
+# Starts KodeBots with the Node.js that came with it. Lives in the KodeBots folder; install.sh
+# writes a small command in ~/.local/bin that calls this file by its full path.
+here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P) || exit 1
+exec "$here/runtime/node" "$here/bin/kodebots.mjs" "$@"

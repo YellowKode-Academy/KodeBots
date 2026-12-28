@@ -21,7 +21,7 @@ const dict: Dict = {
   '(sem texto)': '(no text)',
 
   // programs on this computer: shown after "not found ·"
-  'sem ele o KodeBots não abre e as conexões locais (Navegador, Arquivos) não funcionam': 'without it KodeBots does not open and the local connections (Browser, Files) do not work',
+  'sem ele as conexões locais (Navegador, Arquivos) não funcionam': 'without it the local connections (Browser, Files) do not work',
   'guardar versões do trabalho dos bots': "keeps versions of the bots' work",
   'scripts e análise de dados': 'scripts and data analysis',
   'sem ele as conexões em Python não funcionam (voz, transcrição de áudio)': 'without it the connections made in Python do not work (voice, audio transcription)',
@@ -304,6 +304,9 @@ const dict: Dict = {
   "Este arquivo não é um bot do KodeBots. Escolha um arquivo exportado pela tela de um bot.": "This file is not a KodeBots bot. Choose a file exported from a bot's screen.",
   "Este bot foi exportado por uma versão mais nova do KodeBots. Atualize o KodeBots e tente de novo.": "This bot was exported by a newer version of KodeBots. Update KodeBots and try again.",
   "**dono** importou o bot {name} de um arquivo": "**owner** imported the bot {name} from a file",
+  "Aqui o KodeBots não foi aberto como aplicativo. Para fechar, feche a janela do terminal em que ele está rodando.": "Here KodeBots was not opened as an app. To close it, close the terminal window it is running in.",
+  "Há bots trabalhando agora. Fechar o KodeBots interrompe o trabalho deles.": "Bots are working right now. Closing KodeBots interrupts their work.",
+  "o KodeBots foi fechado pela tela (Ajustes → Computador)": "KodeBots was closed from the screen (Settings → Computer)",
 };
 
 export default dict;

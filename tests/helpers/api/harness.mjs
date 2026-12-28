@@ -31,10 +31,11 @@ export async function until(fn, ms = 5000, what = 'condition') {
 }
 
 /** Directories of the restricted PATH. System32 is there for `where` and `cmd`. */
-function pathDirs({ claude, npm }) {
+function pathDirs({ claude, npm, noNpm }) {
   const dirs = [];
   if (claude) dirs.push(FAKE_DIR);
   if (npm) dirs.push(NPM_DIR);
+  else if (noNpm) dirs.push(noNpm);
   if (WIN) dirs.push(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32'));
   else dirs.push('/usr/bin', '/bin');
   return dirs;
@@ -84,8 +85,10 @@ export function starterSkills(...keep) {
  * - keyring: 'file' (default) keeps the vault key in a plain file; 'os' uses what the system offers (DPAPI on Windows).
  * - ollama: address of a fake Ollama started by the test. By default nothing answers there, so no test
  *   reaches the Ollama of this computer.
+ * - registry: address of a fake npm registry started by the test, for the version check of a computer
+ *   with no npm. By default nothing answers there, so no test reaches the internet.
  */
-export async function boot({ claude = true, npm = false, version, help, prepare, keyring = 'file', ollama = 'http://127.0.0.1:9' } = {}) {
+export async function boot({ claude = true, npm = false, version, help, prepare, keyring = 'file', ollama = 'http://127.0.0.1:9', registry = 'http://127.0.0.1:9' } = {}) {
   // The name the disk has for it: on macOS the temp folder is a link, and a program started in a folder reports the real one.
   const base = realpathSync(mkdtempSync(path.join(tmpdir(), 'kodebots-api-')));
   const home = path.join(base, 'home');
@@ -99,7 +102,16 @@ export async function boot({ claude = true, npm = false, version, help, prepare,
   const keys = Object.keys(process.env).filter((k) => k.toLowerCase() === 'path');
   const pathKey = keys[0] ?? 'PATH';
   for (const k of keys.slice(1)) delete process.env[k];
-  const pathValue = pathDirs({ claude, npm }).join(path.delimiter);
+  // Where the system's own folders hold an npm (a Linux with Node.js from its packages), "no npm" is an npm that
+  // fails at once: the real one would ask the internet.
+  let noNpm = '';
+  if (!WIN && !npm && ['/usr/bin/npm', '/bin/npm'].some((p) => existsSync(p))) {
+    noNpm = path.join(ctl, 'no-npm');
+    mkdirSync(noNpm, { recursive: true });
+    writeFileSync(path.join(noNpm, 'npm'), '#!/bin/sh\nexit 127\n');
+    chmodSync(path.join(noNpm, 'npm'), 0o755);
+  }
+  const pathValue = pathDirs({ claude, npm, noNpm }).join(path.delimiter);
   assertOnlyFake(pathValue, pathKey, claude);
 
   const env = {
@@ -110,6 +122,7 @@ export async function boot({ claude = true, npm = false, version, help, prepare,
     USERPROFILE: user,
     HOME: user,
     KODEBOTS_OLLAMA_URL: ollama,
+    KODEBOTS_REGISTRY_URL: registry,
     // Anything but 'file' lets the system wrap the key where it can.
     KODEBOTS_KEYRING: keyring,
   };

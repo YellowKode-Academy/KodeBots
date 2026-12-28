@@ -1,5 +1,7 @@
 node_modules
 dist
+# what build-release.mjs makes (only the folder at the top: scripts/release and tests/release are code)
+/release/
 .env*
 *.local
 .playwright-mcp

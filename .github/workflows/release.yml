@@ -1,0 +1,57 @@
+# Builds what a person downloads to install KodeBots without Node.js, on the three systems, and
+# tries each package the way that person would before keeping it.
+# This workflow only reads the repository: the packages are kept as files of the run, and the
+# release itself is published by a person, from their own computer (see docs/RELEASING.md).
+# The actions are named by commit, so a tag moved by somebody else cannot change what runs here.
+name: release
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: win-x64
+          - os: macos-latest
+            target: darwin-arm64
+          - os: ubuntu-latest
+            target: linux-x64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm run i18n
+      - run: npm run leaks
+      - run: npm run build:app
+      - run: npm test
+        env:
+          KODEBOTS_RELEASE_TEST: '1'
+      - run: node scripts/release/get-inno.mjs
+      - run: node scripts/build-release.mjs --target ${{ matrix.target }}
+      - run: node scripts/release/try-package.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: kodebots-${{ matrix.target }}
+          if-no-files-found: error
+          retention-days: 14
+          path: |
+            release/KodeBots-*
+            release/kodebots-*
+            release/SHA256SUMS-*.txt

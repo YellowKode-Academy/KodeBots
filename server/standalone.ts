@@ -7,7 +7,7 @@ import { promises as fs } from 'node:fs';
 import http, { type IncomingMessage, type ServerResponse } from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { handle } from './api';
+import { handle, onClose } from './api';
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -71,9 +71,13 @@ export interface Started {
   close(): Promise<void>;
 }
 
-/** Starts the app. `port` 0 takes any free port; `root` is the folder with the built screens. */
-export function start({ port = 5179, root = defaultRoot() }: { port?: number; root?: string } = {}): Promise<Started> {
+/**
+ * Starts the app. `port` 0 takes any free port; `root` is the folder with the built screens;
+ * `close` is what the "Close KodeBots" button of the screens runs (without it, the button is not offered).
+ */
+export function start({ port = 5179, root = defaultRoot(), close }: { port?: number; root?: string; close?: () => void } = {}): Promise<Started> {
   const base = path.resolve(root);
+  if (close) onClose(close);
   const server = http.createServer((req, res) => {
     const job = req.url?.startsWith('/api/') ? handle(req, res) : serveStatic(base, req, res);
     job.catch((err: unknown) => {

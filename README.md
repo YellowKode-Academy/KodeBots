@@ -22,11 +22,35 @@ The tasks in the video are real: each one ran on a real Claude Code, and the lab
 | <img src="docs/screenshots/notebook.webp" alt="A weekly report written by a bot, in the notebook"><br>**Notebook.** The company notes, in Markdown. The bots read and write there, and so do you. | <img src="docs/screenshots/routines.webp" alt="Four routines with their schedules"><br>**Routines.** Work that repeats by itself, at the time you chose. |
 | <img src="docs/screenshots/bots.webp" alt="The four starter bots"><br>**Bots.** Each one with a job, instructions, connections and a folder of its own. | <img src="docs/screenshots/connections.webp" alt="The connections screen with the Local studio"><br>**Connections.** The tools your company already uses, and a studio for voice and video on your computer. |
 
+## Install
+
+Download the file for your system from the [latest version](https://github.com/YellowKode-Academy/KodeBots/releases/latest). It comes with everything KodeBots needs to open: you do not install Node.js.
+
+| System | File | What to do |
+|---|---|---|
+| Windows 10 or 11 | `KodeBots-Setup-…exe` | Open it. It installs for your user only, asks for no administrator password, and puts the KodeBots icon on the Desktop and in the Start menu. |
+| Mac with Apple chip (M1 or newer) | `KodeBots-…-macos-arm64.zip` | Open the zip and drag KodeBots to Applications. |
+| Linux (64-bit Intel or AMD) | `kodebots-…-linux-x64.tar.gz` | Unpack it and run `./kodebots/install.sh`. KodeBots goes to the applications menu. |
+
+Before the first task, install [Claude Code](https://code.claude.com/docs/en/setup) and sign in to your account in it. KodeBots never signs in for you: it uses the Claude Code that is on your computer.
+
+Good to know:
+
+- **The warning when you open it.** The files are not signed yet, so the system does not know who made them. On Windows a blue box says "Windows protected your PC": click **More info** and then **Run anyway**. On a Mac the system says it cannot check the app: open **System Settings → Privacy & Security** and click **Open Anyway**. To be sure the file is the one published here, compare it with the `SHA256SUMS` file of the same version.
+- **If Windows blocks it with no "Run anyway".** Some Windows 11 computers have Smart App Control turned on, which stops unsigned installers and offers no way around. Try the version with nothing to install, further down; we have not been able to confirm it on such a computer yet.
+- **Opening and closing it.** The icon opens KodeBots in the background and shows its window; clicking the icon again shows the window again. KodeBots keeps running after you close that window. To turn it off, click **Close** at the bottom of the side menu, or open **Settings → Computer → Close KodeBots**.
+- **Your data stays.** Bots, notes and history live in the `.kodebots` folder of your user folder. Installing a new version over the old one, or removing KodeBots, does not touch it.
+- **New versions.** KodeBots does not update by itself. Download the new file and install it over the old one.
+- **What is inside.** KodeBots and the official [Node.js](https://nodejs.org/), unchanged, which is what runs it. Connections from the catalog that start with `npx` still need Node.js installed on the computer.
+- **Mac and Linux.** These two packages are built and started by an automated test on each system, but nobody has tried them on a real desktop yet. If something goes wrong, [tell us](https://github.com/YellowKode-Academy/KodeBots/issues).
+
+Windows also has a version with nothing to install: unpack `KodeBots-…-windows-x64.zip` anywhere and open `KodeBots.cmd`.
+
 ## What you need installed
 
 | Program | What for | Without it |
 |---|---|---|
-| [Node.js 20 or newer](https://nodejs.org/) | runs KodeBots and the local connections | KodeBots does not open |
+| [Node.js 20 or newer](https://nodejs.org/) | runs KodeBots from the source code, and the local connections that start with `npx` | from the source, KodeBots does not open. The [installed app](#install) brings its own |
 | [Claude Code](https://code.claude.com/docs/en/setup), signed in to your account | it is what carries out the bots' tasks | KodeBots opens, but no bot works |
 
 Optional. KodeBots works without them and shows in **Settings → Computer** what is missing and what stops working:
@@ -45,7 +69,9 @@ KodeBots ships with its own connection for voice (Kokoro), transcription (Whispe
 
 If you prefer nothing to install, the **ElevenLabs** connection from the catalog does voice narration in their cloud.
 
-## How to run
+## How to run from the source code
+
+For people who want to change KodeBots or follow its development. To just use it, see [Install](#install).
 
 ```bash
 git clone https://github.com/YellowKode-Academy/KodeBots.git
@@ -112,7 +138,8 @@ The credentials of the connections (tokens, keys) are stored encrypted (AES-256-
 - On macOS and Linux the key of the credential vault is a file only your user can read; the system keychain is not used yet.
 - Approving from the phone works inside your network, over plain http: use it on a network you trust.
 - The rules that keep a bot away from files it must not touch are checks on each command. Without a sandbox they reduce the risk, they do not remove it.
-- The app (`npm start`) and the icon were tried on Windows; the macOS and Linux forms follow each system's documented format and still need people to try them.
+- The installer was tried by a person on Windows 11 only. The macOS and Linux packages are built and started by an automated test on each system and still need people to try them on a real desktop.
+- The installers are not signed, so Windows and macOS warn before opening them, and there is no automatic update.
 - The guided goals deliver scripts, copy, plans and prototypes. Producing the actual video or audio file depends on a connected tool.
 
 ## Contributing

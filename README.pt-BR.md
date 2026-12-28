@@ -22,11 +22,35 @@ As tarefas do vídeo são reais: cada uma rodou em um Claude Code de verdade, e 
 | <img src="docs/screenshots/notebook.webp" alt="Um relatório semanal escrito por um bot, no caderno"><br>**Caderno.** As notas da empresa, em Markdown. Os bots leem e escrevem ali, e você também. | <img src="docs/screenshots/routines.webp" alt="Quatro rotinas com os seus horários"><br>**Rotinas.** Trabalho que se repete sozinho, na hora que você escolheu. |
 | <img src="docs/screenshots/bots.webp" alt="Os quatro bots iniciais"><br>**Bots.** Cada um com um trabalho, instruções, conexões e uma pasta própria. | <img src="docs/screenshots/connections.webp" alt="A tela de conexões com o Estúdio local"><br>**Conexões.** As ferramentas que a sua empresa já usa, e um estúdio de voz e vídeo no seu computador. |
 
+## Instalar
+
+Baixe o arquivo do seu sistema na [versão mais recente](https://github.com/YellowKode-Academy/KodeBots/releases/latest). Ele vem com tudo o que o KodeBots precisa para abrir: você não instala o Node.js.
+
+| Sistema | Arquivo | O que fazer |
+|---|---|---|
+| Windows 10 ou 11 | `KodeBots-Setup-…exe` | Abra. Ele instala só para o seu usuário, não pede senha de administrador e põe o ícone do KodeBots na Área de Trabalho e no menu Iniciar. |
+| Mac com chip da Apple (M1 ou mais novo) | `KodeBots-…-macos-arm64.zip` | Abra o zip e arraste o KodeBots para Aplicativos. |
+| Linux (Intel ou AMD de 64 bits) | `kodebots-…-linux-x64.tar.gz` | Descompacte e rode `./kodebots/install.sh`. O KodeBots vai para o menu de aplicativos. |
+
+Antes da primeira tarefa, instale o [Claude Code](https://code.claude.com/docs/en/setup) e faça o login na sua conta por ele. O KodeBots nunca faz login por você: ele usa o Claude Code que está no seu computador.
+
+Bom saber:
+
+- **O aviso ao abrir.** Os arquivos ainda não são assinados, então o sistema não sabe quem fez. No Windows aparece uma caixa azul dizendo "O Windows protegeu o computador": clique em **Mais informações** e depois em **Executar assim mesmo**. No Mac o sistema diz que não consegue verificar o aplicativo: abra **Ajustes do Sistema → Privacidade e Segurança** e clique em **Abrir Mesmo Assim**. Para ter certeza de que o arquivo é o publicado aqui, compare com o arquivo `SHA256SUMS` da mesma versão.
+- **Se o Windows bloquear sem a opção "Executar assim mesmo".** Alguns computadores com Windows 11 têm o Controle Inteligente de Aplicativos ligado, que barra instaladores sem assinatura e não oferece saída. Tente a versão sem instalar nada, mais abaixo; ainda não conseguimos confirmar em um computador assim.
+- **Para abrir e fechar.** O ícone abre o KodeBots em segundo plano e mostra a janela dele; clicar no ícone de novo mostra a janela de novo. O KodeBots continua funcionando depois que você fecha essa janela. Para desligar, clique em **Fechar** no fim do menu lateral, ou abra **Ajustes → Computador → Fechar o KodeBots**.
+- **Seus dados ficam.** Bots, notas e histórico moram na pasta `.kodebots` da sua pasta de usuário. Instalar uma versão nova por cima da antiga, ou remover o KodeBots, não mexe nela.
+- **Versões novas.** O KodeBots não se atualiza sozinho. Baixe o arquivo novo e instale por cima do antigo.
+- **O que vem dentro.** O KodeBots e o [Node.js](https://nodejs.org/) oficial, sem alteração, que é quem o faz rodar. As conexões do catálogo que começam com `npx` continuam precisando do Node.js instalado no computador.
+- **Mac e Linux.** Esses dois pacotes são montados e abertos por um teste automático em cada sistema, mas ninguém experimentou ainda em um computador de verdade. Se algo der errado, [conte para a gente](https://github.com/YellowKode-Academy/KodeBots/issues).
+
+O Windows também tem uma versão sem instalar nada: descompacte `KodeBots-…-windows-x64.zip` em qualquer lugar e abra `KodeBots.cmd`.
+
 ## O que você precisa ter instalado
 
 | Programa | Para quê | Sem ele |
 |---|---|---|
-| [Node.js 20 ou mais novo](https://nodejs.org/) | rodar o KodeBots e as conexões locais | o KodeBots não abre |
+| [Node.js 20 ou mais novo](https://nodejs.org/) | rodar o KodeBots a partir do código-fonte, e as conexões locais que começam com `npx` | pelo código-fonte, o KodeBots não abre. O [aplicativo instalado](#instalar) traz o dele |
 | [Claude Code](https://code.claude.com/docs/en/setup), logado na sua conta | é quem executa as tarefas dos bots | o KodeBots abre, mas nenhum bot trabalha |
 
 Opcionais. O KodeBots funciona sem eles e mostra em **Ajustes → Computador** o que está faltando e o que deixa de funcionar:
@@ -45,7 +69,9 @@ O KodeBots vem com uma conexão própria para voz (Kokoro), transcrição (Whisp
 
 Se preferir não instalar nada, a conexão **ElevenLabs** do catálogo faz narração em voz na nuvem deles.
 
-## Como rodar
+## Como rodar pelo código-fonte
+
+Para quem quer mexer no KodeBots ou acompanhar o desenvolvimento. Para só usar, veja [Instalar](#instalar).
 
 ```bash
 git clone https://github.com/YellowKode-Academy/KodeBots.git
@@ -112,7 +138,8 @@ As credenciais das conexões (tokens, chaves) ficam guardadas cifradas (AES-256-
 - No macOS e no Linux a chave do cofre de credenciais é um arquivo que só o seu usuário consegue ler; o chaveiro do sistema ainda não é usado.
 - Aprovar pelo celular funciona dentro da sua rede, por http simples: use em uma rede em que você confia.
 - As regras que mantêm um bot longe dos arquivos em que ele não deve mexer são conferências de cada comando. Sem um sandbox elas reduzem o risco, não acabam com ele.
-- O aplicativo (`npm start`) e o ícone foram experimentados no Windows; as formas do macOS e do Linux seguem o formato documentado de cada sistema e ainda precisam de gente para experimentar.
+- O instalador foi experimentado por uma pessoa só no Windows 11. Os pacotes do macOS e do Linux são montados e abertos por um teste automático em cada sistema e ainda precisam de gente para experimentar em um computador de verdade.
+- Os instaladores não são assinados, então o Windows e o macOS avisam antes de abrir, e não há atualização automática.
 - Os modos entregam roteiros, textos, planos e protótipos. Gerar o arquivo de vídeo ou de áudio depende de uma ferramenta conectada.
 
 ## Contribuir

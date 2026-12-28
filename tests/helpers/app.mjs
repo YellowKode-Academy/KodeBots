@@ -44,8 +44,9 @@ export async function startApp({ home = tempHome(), env = {} } = {}) {
   if (path.resolve(home).toLowerCase() === real.toLowerCase()) throw new Error('tests must not run on the real data folder');
   // Safe by default, for every test file: the vault key is a plain file (no call to the system),
   // the phone page listens on this computer only (no door to the network, no firewall question),
-  // and nothing answers at the Ollama address (no test reaches the Ollama of this computer).
-  const safe = { KODEBOTS_KEYRING: 'file', KODEBOTS_PHONE_HOST: '127.0.0.1', KODEBOTS_OLLAMA_URL: 'http://127.0.0.1:9' };
+  // nothing answers at the Ollama address (no test reaches the Ollama of this computer), and
+  // nothing answers at the registry address (no test asks the internet for the newest Claude Code).
+  const safe = { KODEBOTS_KEYRING: 'file', KODEBOTS_PHONE_HOST: '127.0.0.1', KODEBOTS_OLLAMA_URL: 'http://127.0.0.1:9', KODEBOTS_REGISTRY_URL: 'http://127.0.0.1:9' };
   Object.assign(process.env, safe, env, { KODEBOTS_HOME: home });
 
   const { createServer } = await import('vite');

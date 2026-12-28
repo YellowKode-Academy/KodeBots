@@ -702,6 +702,44 @@ export function settingsPage(ctx: Ctx, startTab?: string): HTMLElement {
   void drawPhone();
   const phonePanel = h('div.panel', h('h3', t('Aprovar pelo celular')), phoneToggle, phoneBox);
 
+  // ----- close the app -----
+  const closeButton = h(
+    'button.danger',
+    {
+      type: 'button',
+      onclick: async () => {
+        closeButton.disabled = true;
+        try {
+          try {
+            await api.quit();
+          } catch (e) {
+            // Refused because a bot is working: the owner decides whether to interrupt it.
+            const working = (await api.state().catch(() => null))?.busy.length ?? 0;
+            if (!working || !confirm(t('Há bots trabalhando agora. Fechar o KodeBots interrompe o trabalho deles. Fechar mesmo assim?'))) {
+              if (!working) toast(errorText(e), 'error');
+              return;
+            }
+            await api.quit(true);
+          }
+          // Nothing answers from here on. The screens give way to a page of its own, with one sentence
+          // and none of the app's timers, so nothing is left asking a server that is gone.
+          const note = h('main', h('h1', t('O KodeBots foi fechado')), h('p', t('Você já pode fechar esta janela. Para usar de novo, abra o KodeBots pelo ícone.')));
+          const style = 'body{margin:0;font-family:system-ui,sans-serif;background:#f5efe4;color:#2a2233}main{display:grid;place-content:center;gap:8px;min-height:100vh;padding:24px;box-sizing:border-box;text-align:center}h1{margin:0;font-size:28px}p{margin:0;color:#7a7286;font-size:16px}';
+          const page = `<!doctype html><html lang="${document.documentElement.lang}"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>KodeBots</title><style>${style}</style>${note.outerHTML}</html>`;
+          location.replace(URL.createObjectURL(new Blob([page], { type: 'text/html' })));
+        } catch (e) {
+          toast(errorText(e), 'error');
+        } finally {
+          closeButton.disabled = false;
+        }
+      },
+    },
+    t('Fechar o KodeBots'),
+  );
+  const closePanel = ctx.state.canClose
+    ? h('div.panel', { id: 'close-app' }, h('h3', t('Fechar o KodeBots')), h('p.muted', t('Fechar a janela das telas não desliga o KodeBots: ele continua aberto neste computador. Use este botão para desligar de verdade. Para voltar, abra o KodeBots pelo ícone.')), h('div.row', closeButton))
+    : null;
+
   // ----- trash -----
   const TRASH_KIND: Record<TrashEntry['kind'], { icon: string; label: string }> = {
     bot: { icon: '🤖', label: t('Bot') },
@@ -841,6 +879,7 @@ export function settingsPage(ctx: Ctx, startTab?: string): HTMLElement {
       programs,
     ),
     phonePanel,
+    closePanel,
     h('div.panel', h('h3', t('Escrever settings.json à mão')), h('p.muted', t('Opcional. O que estiver aqui entra no arquivo de todos os bots, junto com o que as outras abas geram (env, statusLine e outras chaves).')), base),
   );
 
