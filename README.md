@@ -132,10 +132,11 @@ From the sofa, on your phone: ask a bot for something ("do the weekly report") a
 
 - **No server in between.** The phone talks straight to your computer over your Wi-Fi network. Nothing goes through the internet, there is no account to create and no server to rent. Away from home it does not work yet.
 - **Two switches, both in Settings → Computer.** First "Approve on the phone", which gives the address and the code to point the camera at. Then "Ask the bots for tasks on the phone", which stays off until you turn it on. The phone cannot turn it on, and turning approval off turns it off too.
-- **The phone only asks; the computer does the work.** KodeBots has to be open on the computer. The task runs like one typed there: the same bot, the same permissions, the same daily limit. If the bot needs an approval, the request shows up on the same page.
-- **What the phone can do**: see the bots, send a task of up to 2,000 characters, follow the tasks it sent and read the answers. It cannot see your notes, files, history, connections or settings.
+- **The phone only asks; the computer does the work.** KodeBots has to be open on the computer. The task runs like one typed there: the same bot, the same permissions, the same daily limit. What you write on the phone reaches the bot as plain text: a line that would run a command or a skill at the computer is only words there.
+- **What the phone can do**: see the bots, send a task of up to 2,000 characters, follow the tasks it sent and read the answers. The page has no way of opening your notes, files, history, connections or settings. A bot asked from the phone, though, works with what that bot can reach on the computer, and its answer can bring that to the phone: a bot that reads your notes can quote them in what it answers.
 - **Limits**: 5 tasks waiting at a time and 12 per hour. A task that nobody picked up in 12 hours is not started later by surprise.
-- **Who can use it**: anyone who has the address of the page and is on your network can ask the bots for work and approve what they ask for. Keep the address to yourself; if someone saw it, create a new address in the same panel.
+- **Who can use it**: anyone who has the address of the page and is on your network can ask the bots for work, and answer a bot's question for a person. Keep the address to yourself; if someone saw it, create a new address in the same panel (the page open on the old address says so and stops).
+- **A new access is given at the computer only.** When a task from the phone runs into something the bot is not allowed to do, the request to allow it does not show up on the phone and cannot be answered there: the phone says the task is waiting for you at the computer. So whoever holds the address can ask for work, but cannot be the one who lets that work reach something new. Requests raised by tasks typed at the computer are answered on the phone as before.
 
 ## Where the data lives
 

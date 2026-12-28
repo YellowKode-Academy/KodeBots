@@ -689,6 +689,8 @@ export function settingsPage(ctx: Ctx, startTab?: string): HTMLElement {
         () => {
           s.phoneTasks = ctx.state.settings.phoneTasks = v;
           toast(v ? t('Tarefas pelo celular ligadas') : t('Tarefas pelo celular desligadas'));
+          // The office starts reading the line at once, so a task sent in the next seconds does not wait for the slow reading.
+          window.dispatchEvent(new Event('kodebots:phone-tasks'));
         },
         (e) => {
           boxOf(sendToggle).checked = !v;
@@ -696,7 +698,7 @@ export function settingsPage(ctx: Ctx, startTab?: string): HTMLElement {
         },
       );
     },
-    t('A página do celular ganha um campo para pedir uma tarefa a um bot e mostra a resposta quando ele termina. O bot trabalha neste computador, com as mesmas permissões e os mesmos limites de uma tarefa pedida aqui, e o KodeBots precisa estar aberto. Quem tiver o endereço da página e estiver na sua rede Wi-Fi consegue pedir trabalho aos bots e aprovar o que eles pedirem: ligue só se o endereço estiver em boas mãos.'),
+    t('A página do celular ganha um campo para pedir uma tarefa a um bot e mostra a resposta quando ele termina. O bot trabalha neste computador, com as mesmas permissões e os mesmos limites de uma tarefa pedida aqui, e o KodeBots precisa estar aberto. A página não abre as suas notas, arquivos ou conversas, mas a resposta de um bot pode trazer o que esse bot consegue ler. Quem tiver o endereço da página e estiver na sua rede Wi-Fi consegue pedir trabalho aos bots: ligue só se o endereço estiver em boas mãos. Um acesso novo pedido por uma tarefa do celular só é liberado aqui, no computador.'),
   );
   sendToggle.hidden = !s.phone;
   const phoneToggle: HTMLElement = toggle(

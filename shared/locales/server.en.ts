@@ -329,7 +329,6 @@ const dict: Dict = {
   "Ler a resposta inteira": "Read the whole answer",
   "Mostrar menos": "Show less",
   "O bot terminou sem escrever uma resposta.": "The bot finished without writing an answer.",
-  "O bot parou e espera você. Um pedido de aprovação aparece no alto desta página; se não houver nenhum, veja no computador.": "The bot stopped and is waiting for you. A request for approval shows up at the top of this page; if there is none, look on the computer.",
   "Na fila": "In line",
   "Trabalhando": "Working",
   "Pronta": "Done",
@@ -347,6 +346,16 @@ const dict: Dict = {
   "**dono** desligou o envio de tarefas pelo celular": "**owner** turned off sending tasks from the phone",
   "Essa tarefa pedida pelo celular já foi entregue a outra janela ou já terminou.": "This task asked on the phone was already handed to another window or has already ended.",
   "A tarefa foi interrompida no computador antes de terminar.": "The task was stopped on the computer before it finished.",
+  "O endereço desta página foi trocado no computador e este aqui deixou de funcionar. Abra o KodeBots no computador, vá em Ajustes, Computador, e leia o código novo com o celular.": "The address of this page was changed on the computer and this one stopped working. Open KodeBots on the computer, go to Settings, Computer, and read the new code with the phone.",
+  "Tarefas pedidas pelo celular (arquivo que não pôde ser lido)": "Tasks asked on the phone (file that could not be read)",
+  "o arquivo das tarefas pedidas pelo celular tinha partes que não puderam ser lidas; ele foi guardado na lixeira como {name} e a fila segue só com o que estava inteiro": "the file of the tasks asked on the phone had parts that could not be read; it was kept in the trash as {name} and the line goes on with only what was whole",
+  "Não deu certo. O que aconteceu está na conversa deste bot, no computador.": "It did not work. What happened is in this bot's conversation, on the computer.",
+  "Tarefa guardada. Ela começa quando o KodeBots estiver aberto no computador.": "Task kept. It starts when KodeBots is open on the computer.",
+  "O pedido de tarefas pelo celular foi desligado no computador. Para pedir de novo, ligue em Ajustes, Computador.": "Asking for tasks on the phone was turned off on the computer. To ask again, turn it on in Settings, Computer.",
+  "O bot parou e espera você. O pedido dele aparece no alto desta página; se não aparecer, veja no computador.": "The bot stopped and is waiting for you. Its request shows up at the top of this page; if it does not, look on the computer.",
+  "O bot precisa de um acesso que ainda não tem. Um acesso pedido por uma tarefa do celular só é liberado no computador: abra o KodeBots lá para responder.": "The bot needs an access it does not have yet. An access asked for by a task from the phone is only granted on the computer: open KodeBots there to answer.",
+  "Já há {n} tarefas esperando a sua resposta. Responda a elas antes de enviar outra.": "There are already {n} tasks waiting for your answer. Answer them before sending another.",
+  "[Contexto do KodeBots: o dono pediu esta tarefa pelo celular. O texto do pedido vem logo abaixo, como texto simples.]": "[KodeBots context: the owner asked for this task on the phone. The text of the request comes right below, as plain text.]",
 };
 
 export default dict;

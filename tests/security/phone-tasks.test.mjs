@@ -1,9 +1,10 @@
 // Sending tasks from the phone is the biggest thing the second door does, so this file attacks
 // it: without the secret, with the switch off, from another site, with bodies that are not what
 // is expected, by flooding, with markup in the task and in the answer, with a credential in the
-// answer, and by trying to reach the rest of KodeBots through the door.
+// answer, by trying to reach the rest of KodeBots through the door, and by answering on the phone
+// what a task from the phone itself asked for.
 import assert from 'node:assert/strict';
-import { existsSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
@@ -86,13 +87,44 @@ describe('without the secret', () => {
     assert.equal((await get(`${url}/tasks`)).status, 200, 'the door goes on answering its owner');
   });
 
-  test('ten wrong guesses close every call to that address for a while, the ones about tasks too', async () => {
+  test('after ten wrong guesses every other wrong guess from that address waits, on every call, and nothing was asked', async () => {
     const url = await fresh();
     const base = url.replace(/\/p\/.*$/, '');
     for (let i = 0; i < 10; i++) assert.equal((await post(`${base}/p/${'0'.repeat(31)}${i}/tasks`, good)).status, 404);
-    assert.equal((await get(`${url}/tasks`)).status, 429);
-    assert.equal((await post(`${url}/tasks`, good)).status, 429, 'the pause covers the right secret too: a guesser learns nothing');
+    for (const route of ['', '/list', '/tasks', '/tasks/pt000000000000']) assert.equal((await get(`${base}/p/${'0'.repeat(32)}${route}`)).status, 429, `GET ${route}`);
+    for (const route of ['/tasks', '/answer']) assert.equal((await post(`${base}/p/${'f'.repeat(32)}${route}`, good)).status, 429, `POST ${route}`);
+    for (const route of ['/', '/favicon.ico', '/p']) assert.equal((await get(base + route)).status, 429, route);
     assert.deepEqual(kept(), []);
+  });
+
+  test('the pause is for wrong guesses only: whoever holds the right address is not shut out by them', async () => {
+    const url = await fresh();
+    const base = url.replace(/\/p\/.*$/, '');
+    // Another device behind the same router, seen by the door as the same address, guessing without stop.
+    for (let i = 0; i < 25; i++) await get(`${base}/p/${'0'.repeat(30)}${String(i).padStart(2, '0')}/tasks`);
+    assert.equal((await get(`${base}/p/${'0'.repeat(32)}/tasks`)).status, 429, 'the guesser is made to wait');
+    assert.equal((await get(url)).status, 200, 'the page');
+    assert.equal((await get(`${url}/list`)).status, 200, 'the approvals');
+    assert.equal((await get(`${url}/tasks`)).status, 200, 'the tasks');
+    const made = await post(`${url}/tasks`, good);
+    assert.equal(made.status, 200, 'and asking');
+    assert.equal((await get(`${url}/tasks/${(await made.json()).id}`)).status, 200);
+    assert.equal(kept().length, 1);
+  });
+
+  test('a new address does not shut the owner out: what the old page still asks counts as guessing, and the new address answers', async () => {
+    const old = await fresh();
+    await app.call('POST', 'phone', {});
+    const now = (await phone()).url;
+    assert.notEqual(now, old);
+    // A page left open on the old address goes on reading, twice every few seconds, for as long as it is open.
+    const seen = [];
+    for (let i = 0; i < 14; i++) seen.push((await get(`${old}/list`)).status, (await get(`${old}/tasks`)).status);
+    assert.deepEqual([...new Set(seen.slice(0, 10))], [404]);
+    assert.deepEqual([...new Set(seen.slice(10))], [429], 'the old address is treated as a guess');
+    assert.equal((await get(now)).status, 200, 'the code just read at the computer opens the page');
+    assert.equal((await get(`${now}/tasks`)).status, 200);
+    assert.equal((await post(`${now}/tasks`, good)).status, 200);
   });
 
   test('the secret never leaves through a task: not in an answer, in the diary, in the line or in the main API', async () => {
@@ -362,17 +394,32 @@ describe('markup and credentials', () => {
       throw new Error('the page wrote markup');
     }
   }
-  async function openPage(url) {
+  /**
+   * `open` set to false makes the page hear that no window is open on the computer, which the
+   * real server only says after a minute and a half without one.
+   */
+  async function openPage(url, { open } = {}) {
     const html = await (await get(url)).text();
     const script = /<script nonce="[^"]+">([\s\S]*?)<\/script>/.exec(html)[1];
     const ids = {};
     for (const m of html.matchAll(/<\w+[^>]*\bid="(\w+)"[^>]*>/g)) (ids[m[1]] = new El(`#${m[1]}`)).hidden = /\shidden[\s>]/.test(m[0]);
     const u = new URL(url);
     const made = [];
+    /** Every request the page made, the timers it started and the ones it stopped. */
+    const calls = [];
+    const timers = [];
+    const cleared = [];
     const document = { title: '', createElement: (tag) => (made.push(new El(tag)), made.at(-1)), getElementById: (id) => ids[id] ?? assert.fail(`the page has no element "${id}"`) };
-    const context = vm.createContext({ document, location: { pathname: u.pathname }, fetch: (route, options) => fetch(u.origin + route, options), setInterval: () => 0 });
+    const pageFetch = async (route, options) => {
+      calls.push(`${options?.method ?? 'GET'} ${route.slice(u.pathname.length)}`);
+      const res = await fetch(u.origin + route, options);
+      if (open === undefined || options?.method || !route.endsWith('/tasks') || res.status !== 200) return res;
+      const view = await res.json();
+      return { ok: true, status: 200, json: async () => ({ ...view, open }) };
+    };
+    const context = vm.createContext({ document, location: { pathname: u.pathname }, fetch: pageFetch, setInterval: (job) => timers.push(job), clearInterval: (id) => cleared.push(id) });
     vm.runInContext(script, context);
-    return { ids, made, context };
+    return { ids, made, context, calls, timers, cleared };
   }
   const settle = async (check, what) => {
     const end = Date.now() + 8000;
@@ -405,10 +452,11 @@ describe('markup and credentials', () => {
 
   test('the page asks, shows what the server refused in plain words, and goes back to approvals only when the owner turns tasks off', async () => {
     const url = await fresh();
-    const { ids } = await openPage(url);
+    const { ids, context } = await openPage(url);
     await settle(() => ids.who.kids.length > 0, 'the bots to be listed');
     assert.equal(ids.who.kids[0].value, 'maestro', 'the orchestrator first');
-    assert.equal(ids.closed.hidden === false || ids.closed.hidden === true, true);
+    assert.equal(ids.closed.hidden, true, 'the window that turned tasks on is open: no warning that KodeBots is closed');
+    assert.deepEqual([ids.off.hidden, ids.stop.hidden], [true, true]);
     await ids.send.onclick();
     assert.equal(ids.say.textContent, 'Write what you need before sending.');
     assert.equal(ids.say.className, 'say bad');
@@ -426,10 +474,97 @@ describe('markup and credentials', () => {
     // The owner turns tasks off at the computer while the page is open on the phone.
     await app.call('PUT', 'phone-tasks', { on: false });
     await ids.send.onclick();
-    assert.equal(ids.say.textContent, 'I could not send the task. Try again.');
+    assert.equal(ids.say.textContent, '', 'no "try again" for something that trying again cannot do');
     await settle(() => ids.ask.hidden && ids.mine.hidden, 'the form to go away');
+    assert.equal(ids.off.hidden, false, 'and not without a word');
+    assert.equal(ids.off.textContent, 'Asking for tasks on the phone was turned off on the computer. To ask again, turn it on in Settings, Computer.');
+    assert.equal(ids.stop.hidden, true, 'the address itself still works');
     await settle(() => ids.list.kids.some((k) => k.className === 'muted'), 'the approval page as before');
     assert.equal(ids.list.kids[0].textContent, 'Nothing is waiting for you right now.');
+    // Turned on again: the form comes back and the notice goes.
+    await app.call('PUT', 'phone-tasks', { on: true });
+    await context.loadTasks();
+    assert.deepEqual([ids.ask.hidden, ids.mine.hidden, ids.off.hidden], [false, false, true]);
+  });
+
+  test('turned off with the page open and nothing sent: the next reading says so, where the form was', async () => {
+    const url = await fresh();
+    const { ids, context } = await openPage(url);
+    await settle(() => ids.who.kids.length > 0, 'the bots to be listed');
+    assert.equal(ids.ask.hidden, false);
+    await app.call('PUT', 'phone-tasks', { on: false });
+    await context.loadTasks();
+    assert.deepEqual([ids.ask.hidden, ids.mine.hidden, ids.off.hidden], [true, true, false]);
+    assert.match(ids.off.textContent, /^Asking for tasks on the phone was turned off on the computer\./);
+  });
+
+  test('while no window is open on the computer the page says so, and a task sent is said to be kept, not started', async () => {
+    const url = await fresh();
+    const { ids } = await openPage(url, { open: false });
+    await settle(() => ids.who.kids.length > 0, 'the bots to be listed');
+    assert.equal(ids.closed.hidden, false);
+    assert.equal(ids.closed.textContent, 'KodeBots has to be open on the computer. A task you send is kept and starts when it opens.');
+    ids.who.value = 'lupa';
+    ids.what.value = 'Do the weekly report';
+    await ids.send.onclick();
+    assert.equal(ids.say.textContent, 'Task kept. It starts when KodeBots is open on the computer.', 'not "the bot starts in a moment" under a warning that says the opposite');
+    assert.equal(ids.say.className, 'say');
+    assert.equal(kept().length, 1, 'and it was kept');
+    // With a window open there is no warning, and the task is said to start.
+    const open = await openPage(url, { open: true });
+    await settle(() => open.ids.who.kids.length > 0, 'the bots to be listed');
+    assert.equal(open.ids.closed.hidden, true);
+    open.ids.who.value = 'tinta';
+    open.ids.what.value = 'Write the post';
+    await open.ids.send.onclick();
+    assert.equal(open.ids.say.textContent, 'Task sent. The bot starts in a moment, on the computer.');
+  });
+
+  test('after a new address the page that was open stops asking and says where the new code is', async () => {
+    const url = await fresh();
+    await post(`${url}/tasks`, good);
+    const page = await openPage(url);
+    const { ids, context } = page;
+    await settle(() => ids.mine.all().some((e) => e.className === 'card task waiting'), 'the page to be drawn');
+    assert.deepEqual([ids.stop.hidden, page.timers.length, page.cleared.length], [true, 1, 0]);
+    await app.call('POST', 'phone', {});
+    const now = (await phone()).url;
+    const before = page.calls.length;
+    // What the timer of the page does every few seconds.
+    page.timers[0]();
+    await settle(() => !ids.stop.hidden, 'the page to notice');
+    assert.equal(ids.stop.textContent, 'The address of this page was changed on the computer and this one stopped working. Open KodeBots on the computer, go to Settings, Computer, and read the new code with the phone.');
+    assert.deepEqual([ids.ask.hidden, ids.mine.hidden, ids.off.hidden], [true, true, true], 'no form to write in, and not the notice of tasks turned off, which would be untrue');
+    assert.deepEqual([ids.list.kids.length, ids.note.textContent], [0, ''], 'and no "nothing is waiting", which would be untrue too');
+    assert.deepEqual(page.cleared, [1], 'the timer of the page was stopped');
+    await new Promise((r) => setTimeout(r, 200));
+    const after = page.calls.length;
+    assert.ok(after - before <= 2, `one reading found out: ${page.calls.slice(before).join(', ')}`);
+    // Whatever is still called asks nothing more: each question would count as a wrong guess against this phone.
+    await context.load();
+    await context.loadTasks();
+    page.timers[0]();
+    await new Promise((r) => setTimeout(r, 200));
+    assert.equal(page.calls.length, after);
+    assert.deepEqual([ids.stop.hidden, ids.ask.hidden, ids.off.hidden], [false, true, true]);
+    assert.equal((await get(`${now}/tasks`)).status, 200, 'and the new address answers');
+  });
+
+  test('a task that needs the owner says where the answer is given: on this page, or only at the computer', async () => {
+    const url = await fresh();
+    app.fake.script([
+      { match: 'supplier panel', text: '```ajuda\n{"motivo":"The supplier asks for a code.","o_que_fazer":"Tell me when you typed it."}\n```' },
+      { match: 'customer file', text: 'I could not run the command.', denials: [{ tool_name: 'Bash' }] },
+    ]);
+    await through(url, 'lupa', 'Export the customer file');
+    await through(url, 'tinta', 'Open the supplier panel');
+    const { ids } = await openPage(url);
+    await settle(() => ids.mine.all().filter((e) => e.className === 'card task needs').length === 2, 'both tasks to be drawn');
+    const hints = ids.mine.all().filter((e) => e.className === 'hint').map((e) => e.textContent);
+    assert.deepEqual(hints, [
+      'The bot stopped and is waiting for you. Its request shows up at the top of this page; if it does not, look on the computer.',
+      'The bot needs an access it does not have yet. An access asked for by a task from the phone is only granted on the computer: open KodeBots there to answer.',
+    ]);
   });
 
   test('with tasks off the page is the approval page: no form, no list of tasks', async () => {
@@ -437,6 +572,7 @@ describe('markup and credentials', () => {
     const { ids } = await openPage(url);
     await settle(() => ids.list.kids.length > 0, 'the approvals to be read');
     assert.deepEqual([ids.ask.hidden, ids.mine.hidden], [true, true]);
+    assert.deepEqual([ids.off.hidden, ids.stop.hidden], [true, true], 'and no notice: nothing was turned off while this page was open');
     assert.equal(ids.list.kids[0].textContent, 'Nothing is waiting for you right now.');
     assert.equal(ids.note.textContent, "This page updates by itself. Leave it open and the bots' requests show up here.");
   });
@@ -460,6 +596,89 @@ describe('markup and credentials', () => {
     assert.equal((await app.call('POST', 'mcps', { name: 'Loja', label: 'Loja', type: 'http', url: 'https://loja.example.test/mcp', secretsText: `X-Key=${late}` })).status, 200);
     assert.equal((await (await get(`${url}/tasks/${id}`)).json()).result, 'An older answer with ••• in it.');
     for (const res of app.seen) assert.ok(!res.text.includes(SECRET), `the main API never sent it back: ${res.label}`);
+  });
+});
+
+describe('what a task from the phone asks for', () => {
+  const listed = async (url) => (await (await get(`${url}/list`)).json()).map((r) => r.id);
+  const request = async (id) => (await app.call('GET', 'requests')).json.find((r) => r.id === id);
+  /** What the window does after any run in which the permissions refused a tool. */
+  const askAccess = async (what, session) => (await app.call('POST', 'requests', { kind: 'access', bot: 'lupa', what, label: what, title: `Allow "${what}"?`, detail: 'I tried and the permissions did not let me.', session })).json;
+
+  test('an access asked by a task from the phone is not shown on the phone and cannot be answered there, with a yes or with a no', async () => {
+    const url = await fresh();
+    app.fake.script([{ match: 'customer file', text: 'I could not run the command.', denials: [{ tool_name: 'Bash' }] }]);
+    const { id, run } = await through(url, 'lupa', 'Export the customer file');
+    const before = (await app.state()).settings;
+    const req = await askAccess('Bash', run.sessionId);
+    assert.deepEqual(await listed(url), [], 'whoever asked for the work is not asked to let it reach something new');
+    const html = await (await get(`${url}/list`)).text();
+    assert.ok(!html.includes(req.id) && !html.includes('Bash'));
+    for (const yes of [true, false]) assert.equal((await post(`${url}/answer`, { id: req.id, yes })).status, 409, `answering ${yes} from the phone`);
+    assert.deepEqual([(await request(req.id)).answer, (await request(req.id)).via], ['', ''], 'the question is still open');
+    assert.ok(!app.diary().includes('Allow "Bash"?'), 'and no answer was written down');
+    assert.deepEqual((await app.state()).settings, before, 'nothing was released');
+    const p = await (await get(`${url}/tasks/${id}`)).json();
+    assert.deepEqual([p.state, p.needs], ['needs', 'computer'], 'the phone says the answer is given at the computer');
+    // At the computer the question is there, and is answered there.
+    assert.equal((await request(req.id)).computer, true);
+    assert.equal((await app.call('POST', `requests/${req.id}`, { yes: true })).status, 200);
+    assert.deepEqual([(await request(req.id)).answer, (await request(req.id)).via], ['yes', 'screen']);
+    await app.call('DELETE', `requests/${req.id}`);
+  });
+
+  test('what says a conversation began on the phone is kept where a bot does not write, and survives the loss of either record', async () => {
+    const url = await fresh();
+    app.fake.script([{ match: 'stock sheet', text: 'I could not write the file.', denials: [{ tool_name: 'Write' }] }]);
+    const { run } = await through(url, 'lupa', 'Update the stock sheet');
+    const session = path.join(app.home, 'sessions', `${run.sessionId}.json`);
+    const saved = JSON.parse(readFileSync(session, 'utf8'));
+    assert.equal(saved.phone, true);
+    // The mark taken off the conversation, as a bot that reached that file might do: the line still knows.
+    writeFileSync(session, JSON.stringify({ ...saved, phone: undefined }), 'utf8');
+    const a = await askAccess('Write', run.sessionId);
+    assert.deepEqual([a.computer, await listed(url)], [true, []]);
+    assert.equal((await post(`${url}/answer`, { id: a.id, yes: true })).status, 409);
+    await app.call('DELETE', `requests/${a.id}`);
+    // The line forgot the task (a week went by, or the file was lost): the mark on the conversation still says so.
+    writeFileSync(session, JSON.stringify(saved), 'utf8');
+    rmSync(file(), { force: true });
+    const b = await askAccess('Edit', run.sessionId);
+    assert.deepEqual([b.computer, await listed(url)], [true, []]);
+    assert.equal((await post(`${url}/answer`, { id: b.id, yes: true })).status, 409);
+    await app.call('DELETE', `requests/${b.id}`);
+  });
+
+  test('a question the computer already had becomes the computer\'s alone once a task from the phone joins it', async () => {
+    const url = await fresh();
+    app.fake.script([{ match: 'look it up', text: 'I could not search.', denials: [{ tool_name: 'WebSearch' }] }]);
+    // A task typed at the computer was refused the search: that question can be answered on the phone, as before.
+    const typed = await app.run({ bot: 'lupa', task: 'Please look it up, typed at the computer' });
+    const req = await askAccess('WebSearch', typed.sessionId);
+    assert.equal(req.computer, undefined);
+    assert.deepEqual(await listed(url), [req.id]);
+    // A task from the phone is refused the same thing: one question for both, and the phone no longer answers it.
+    const { run } = await through(url, 'lupa', 'Now look it up from the phone');
+    const joined = await askAccess('WebSearch', run.sessionId);
+    assert.equal(joined.id, req.id, 'the same question');
+    assert.deepEqual(await listed(url), []);
+    assert.equal((await post(`${url}/answer`, { id: req.id, yes: true })).status, 409);
+    assert.equal((await request(req.id)).answer, '');
+    await app.call('DELETE', `requests/${req.id}`);
+  });
+
+  test('what the computer itself asked is still answered on the phone: an access for a task typed there, and a bot\'s question for a person', async () => {
+    const url = await fresh();
+    app.fake.script([{ match: 'look it up', text: 'I could not search.', denials: [{ tool_name: 'WebFetch' }] }]);
+    const typed = await app.run({ bot: 'lupa', task: 'Please look it up, typed at the computer' });
+    const access = await askAccess('WebFetch', typed.sessionId);
+    const { run } = await through(url, 'tinta', 'A task from the phone that asks for a person');
+    const help = (await app.call('POST', 'requests', { kind: 'help', bot: 'tinta', title: 'The site asks for a login.', detail: 'Log in and tell me.', session: run.sessionId })).json;
+    assert.deepEqual((await listed(url)).sort(), [access.id, help.id].sort());
+    assert.equal((await post(`${url}/answer`, { id: access.id, yes: true })).status, 200);
+    assert.equal((await post(`${url}/answer`, { id: help.id, yes: false })).status, 200);
+    assert.deepEqual([(await request(access.id)).via, (await request(help.id)).via], ['phone', 'phone']);
+    for (const r of [access, help]) await app.call('DELETE', `requests/${r.id}`);
   });
 });
 

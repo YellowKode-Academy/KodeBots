@@ -29,9 +29,13 @@ export interface PhoneTask {
   ok: boolean;
   why: PhoneTaskWhy;
   result: string;
-  /** The conversation the run left in the history; a continuation of it reports here too. */
+  /** The conversation the run left in the history; the continuation that carries out the owner's answer reports here too. */
   session: string;
+  /** While it needs the owner: a question that can be answered on the phone ('help'), or an access, answered only at the computer. */
+  owner: PhoneOwnerAsk;
 }
+/** What a task that stopped waits for from the owner. */
+export type PhoneOwnerAsk = '' | 'help' | 'access';
 
 /** Most characters a task from the phone may have. */
 export const TASK_MAX = 2000;
@@ -41,7 +45,9 @@ export const BODY_MAX = 16_000;
 export const MAX_WAITING = 5;
 /** Most tasks accepted in any stretch of one hour. */
 export const MAX_HOUR = 12;
-/** Most tasks remembered, and for how long. */
+/** Most tasks that may be waiting for the owner's answer before another one is accepted. */
+export const MAX_NEEDS = 10;
+/** Most finished tasks remembered, and for how long. One that waits, works or needs the owner is never forgotten for being many. */
 export const KEEP = 30;
 export const KEEP_MS = 7 * 86_400_000;
 /** A task nobody took in this long is not started by surprise the next day. */
@@ -58,16 +64,21 @@ const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 const BOT_ID = /^[a-z0-9-]{1,40}$/;
 
 /**
- * The task as plain text: line breaks and tabs stay, every other invisible character goes (the
- * ones that end a line early, and the ones that make a text read in another order than written).
- * Anything that is not text is ''.
+ * What is taken out of a task: control characters, the marks that make a text read in another
+ * order than written, and the characters that take no room on the screen (zero-width space, soft
+ * hyphen, word joiner, combining grapheme joiner, the Mongolian vowel separator, the Hangul
+ * filler, invisible operators, the tag block and half characters). The zero-width joiner and
+ * non-joiner stay: emoji and some languages are written with them.
+ */
+const UNSEEN = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u00ad\u034f\u061c\u180e\u200b\u200e\u200f\u202a-\u202e\u2060-\u206f\u3164\ufeff\ufff9-\ufffb\ud800-\udfff\u{e0000}-\u{e007f}]/gu;
+
+/**
+ * The task as plain text: line breaks and tabs stay, and what cannot be seen goes, so the diary
+ * and the phone show what the bot receives. Anything that is not text is ''.
  */
 export function cleanAsk(v: unknown): string {
   if (typeof v !== 'string') return '';
-  return v
-    .replace(/\r\n?|[\u2028\u2029]/g, '\n')
-    .replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '')
-    .trim();
+  return v.replace(/\r\n?|[\u2028\u2029]/g, '\n').replace(UNSEEN, '').trim();
 }
 
 const num = (v: unknown) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : 0);
@@ -95,7 +106,25 @@ export function storedTask(raw: unknown): PhoneTask | null {
     why: WHYS.includes(r.why as PhoneTaskWhy) ? (r.why as PhoneTaskWhy) : '',
     result: typeof r.result === 'string' ? r.result.slice(0, RESULT_MAX) : '',
     session: SESSION_ID.test(String(r.session ?? '')) ? String(r.session) : '',
+    owner: r.owner === 'help' || r.owner === 'access' ? r.owner : '',
   };
+}
+
+/**
+ * What a file holds: the tasks in it, and whether something in it could not be read (the file
+ * is not a list, or a record in it is not a task). A file that is missing or empty is not damaged.
+ */
+export function readLine(text: string): { list: PhoneTask[]; damaged: boolean } {
+  if (!text.trim()) return { list: [], damaged: false };
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    return { list: [], damaged: true };
+  }
+  if (!Array.isArray(raw)) return { list: [], damaged: true };
+  const list = raw.map(storedTask).filter((p): p is PhoneTask => !!p);
+  return { list, damaged: list.length !== raw.length };
 }
 
 /** Still in the line: asked and not yet begun by a run. */
@@ -122,16 +151,21 @@ export function sweep(list: PhoneTask[], now: number, live: ReadonlySet<string>)
     }
     if (p.state === 'waiting' && now - p.created > WAIT_MS) end(p, 'expired', now);
   }
-  const kept = list.filter((p) => inLine(p) || p.state === 'working' || now - p.created < KEEP_MS);
-  // The newest ones stay. The limit per hour counts what is kept, and it is far below this.
-  return kept.sort((a, b) => a.created - b.created).slice(-KEEP);
+  const kept = list.filter((p) => inLine(p) || p.state === 'working' || now - p.created < KEEP_MS).sort((a, b) => a.created - b.created);
+  // Only what is over is forgotten for being many, the oldest first: a task that waits, works or
+  // needs the owner stays. The limit per hour counts what is kept, and it is far below this.
+  const over = kept.filter((p) => p.state === 'done' || p.state === 'failed');
+  const forgotten = new Set(over.slice(0, Math.max(0, over.length - KEEP)).map((p) => p.id));
+  return forgotten.size ? kept.filter((p) => !forgotten.has(p.id)) : kept;
 }
 
-export type AskRefusal = 'full' | 'hour';
+export type AskRefusal = 'full' | 'hour' | 'needs';
 
 /** Whether one more task may be asked right now. */
 export function canAsk(list: PhoneTask[], now: number): AskRefusal | '' {
   if (list.filter(inLine).length >= MAX_WAITING) return 'full';
+  // Tasks that wait for an answer are never forgotten, so they cannot pile up without end.
+  if (list.filter((p) => p.state === 'needs').length >= MAX_NEEDS) return 'needs';
   if (list.filter((p) => now - p.created < 3_600_000).length >= MAX_HOUR) return 'hour';
   return '';
 }
@@ -143,8 +177,8 @@ export interface PhoneRunEnd {
   ok: boolean;
   result: string;
   session: string;
-  /** The bot stopped to ask the owner for something, or an action was refused by the permissions. */
-  needs: boolean;
+  /** The bot stopped to ask the owner for something ('help'), or an action was refused by the permissions ('access'). */
+  needs: PhoneOwnerAsk;
 }
 
 /**
@@ -158,7 +192,15 @@ export class PhoneTaskStore {
   /** The last time an open window read the line. */
   private seen = 0;
 
-  constructor(private readonly file: string) {}
+  /**
+   * `setAside` takes a file that could not be read whole out of the way (to the trash) and says
+   * so in the diary: nothing is lost without a trace. Without it, or when it fails, the file is
+   * kept beside the line under another name.
+   */
+  constructor(
+    private readonly file: string,
+    private readonly setAside?: (file: string) => Promise<unknown>,
+  ) {}
 
   /** A window is open and reading the line. */
   windowOpen(now: number) {
@@ -171,17 +213,23 @@ export class PhoneTaskStore {
   /** The file as it is, and the line it holds after what time alone changed. */
   private async read(now: number) {
     const text = await fs.readFile(this.file, 'utf8').catch(() => '');
-    let raw: unknown = [];
-    try {
-      raw = text ? JSON.parse(text) : [];
-    } catch {
-      // A file that cannot be read is an empty line: nothing in it is started by guessing.
-    }
-    return { text, list: sweep((Array.isArray(raw) ? raw : []).map(storedTask).filter((p): p is PhoneTask => !!p), now, this.live) };
+    // What cannot be read is not in the line: nothing is started by guessing.
+    const { list, damaged } = readLine(text);
+    return { text, damaged, list: sweep(list, now, this.live) };
   }
 
   private async change<T>(now: number, job: (list: PhoneTask[]) => T): Promise<T> {
-    const { text, list } = await this.read(now);
+    const read = await this.read(now);
+    const list = read.list;
+    let text = read.text;
+    if (read.damaged) {
+      // The file as it was found is kept, whole, before the line is written again without what could not be read.
+      await this.setAside?.(this.file).catch(() => undefined);
+      // Still there: nobody took it, or taking it failed. It stays beside the line under another name.
+      const beside = `${this.file.replace(/\.json$/, '')}.damaged-${now}.json`;
+      if (await fs.stat(this.file).then(() => true, () => false)) await fs.rename(this.file, beside).catch(() => fs.copyFile(this.file, beside).catch(() => undefined));
+      text = '';
+    }
     const out = job(list);
     const next = JSON.stringify(list, null, 2) + '\n';
     if (next !== text && (text || list.length)) {
@@ -207,8 +255,8 @@ export class PhoneTaskStore {
    * seconds. `stale` says time changed something that is not on disk yet; `list()` keeps it.
    */
   async peek(now: number) {
-    const { text, list } = await this.read(now);
-    return { list, stale: (text || list.length > 0) && JSON.stringify(list, null, 2) + '\n' !== text };
+    const { text, list, damaged } = await this.read(now);
+    return { list, stale: damaged || ((text || list.length > 0) && JSON.stringify(list, null, 2) + '\n' !== text) };
   }
 
   /** A new task in the line, or why it was refused. */
@@ -216,7 +264,7 @@ export class PhoneTaskStore {
     return this.change(now, (list): PhoneTask | AskRefusal => {
       const no = canAsk(list, now);
       if (no) return no;
-      const made: PhoneTask = { id: newTaskId(), bot, botName, task, created: now, state: 'waiting', claimed: 0, started: 0, ended: 0, ok: false, why: '', result: '', session: '' };
+      const made: PhoneTask = { id: newTaskId(), bot, botName, task, created: now, state: 'waiting', claimed: 0, started: 0, ended: 0, ok: false, why: '', result: '', session: '', owner: '' };
       list.push(made);
       return { ...made };
     });
@@ -227,6 +275,8 @@ export class PhoneTaskStore {
     return this.change(now, (list) => {
       const p = list.find((x) => x.id === id);
       if (!p || p.state !== 'waiting') return null;
+      // A bot does one thing at a time: while another task of the same bot is with a window, this one waits in the line.
+      if (list.some((x) => x.bot === p.bot && x.state === 'working')) return null;
       p.state = 'working';
       p.claimed = now;
       return { ...p };
@@ -274,8 +324,10 @@ export class PhoneTaskStore {
   }
 
   /**
-   * A conversation that a phone task left waiting for the owner goes on (the owner approved):
-   * the task is being worked on again. Returns its id, or '' when the conversation is no such task's.
+   * A conversation that a phone task left waiting for the owner goes on because the owner said
+   * yes: the task is being worked on again. Returns its id, or '' when the conversation is no
+   * such task's. Only the run that carries out an answered request calls this, never a turn typed
+   * at the computer in the same conversation.
    */
   resume(session: string, now: number) {
     return this.change(now, (list) => {
@@ -284,6 +336,7 @@ export class PhoneTaskStore {
       p.state = 'working';
       p.started = now;
       p.ended = 0;
+      p.owner = '';
       this.live.add(p.id);
       return p.id;
     });
@@ -296,6 +349,7 @@ export class PhoneTaskStore {
       this.live.delete(id);
       if (!p || p.state !== 'working' || !p.started) return;
       p.state = r.needs ? 'needs' : r.ok ? 'done' : 'failed';
+      p.owner = r.needs;
       p.ok = r.ok;
       p.why = '';
       p.result = r.result.slice(0, RESULT_MAX);
@@ -310,9 +364,15 @@ export class PhoneTaskStore {
       for (const p of list) {
         if (p.state !== 'needs' || !p.session || !sessions.includes(p.session)) continue;
         p.state = p.ok ? 'done' : 'failed';
+        p.owner = '';
         p.ended = now;
       }
     });
+  }
+
+  /** True when the conversation is one a phone task began (and that task is still remembered). */
+  async began(session: string, now: number) {
+    return !!session && (await this.read(now)).list.some((p) => p.session === session);
   }
 
   /** Nothing that still waits is started later: the owner turned the tasks off, or changed the address. */

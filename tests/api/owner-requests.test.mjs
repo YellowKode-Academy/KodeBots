@@ -273,7 +273,7 @@ describe('the phone page', () => {
     assert.equal((await app.call('GET', `p/${token}/list`)).status, 404);
   });
 
-  test('ten wrong guesses from the same address close the door to it for a while, even with the right secret', async () => {
+  test('ten wrong guesses from the same address make every other wrong guess wait, and the right secret goes on answering', async () => {
     // A door opened again starts with no guesses counted.
     await app.call('PUT', 'settings', { phone: false });
     await app.call('PUT', 'settings', { phone: true });
@@ -281,8 +281,10 @@ describe('the phone page', () => {
     const base = url.replace(/\/p\/.*$/, '');
     for (let i = 0; i < 10; i++) assert.equal((await get(`${base}/p/${'0'.repeat(31)}${i}`)).status, 404);
     assert.equal((await get(`${base}/p/${'f'.repeat(32)}`)).status, 429);
-    assert.equal((await get(url)).status, 429, 'the pause covers the right secret too: a guesser learns nothing');
-    assert.equal((await get(`${url}/list`)).status, 429);
+    // The pause is for wrong guesses only: the owner is not shut out by another device behind the same router, nor by a page left open on an old address.
+    assert.equal((await get(url)).status, 200);
+    assert.equal((await get(`${url}/list`)).status, 200);
+    assert.equal((await get(`${base}/p/${'e'.repeat(32)}/list`)).status, 429, 'and the guesser still waits');
   });
 
   test('turning it off closes the door; turning it on again keeps the same address', async () => {

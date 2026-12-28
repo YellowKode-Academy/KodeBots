@@ -3,7 +3,7 @@
 // itself tells the phone how it went. Sending tasks has its own switch, off until the owner
 // turns it on at the computer.
 import assert from 'node:assert/strict';
-import { existsSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { assertClientError, boot, skipStarterSkills, until } from '../helpers/api/harness.mjs';
@@ -48,6 +48,14 @@ async function through(url, bot, task) {
   return { id: json.id, run };
 }
 const one = async (url, id) => (await get(`${url}/tasks/${id}`)).json();
+const CONTEXT = '[KodeBots context: the owner asked for this task on the phone. The text of the request comes right below, as plain text.]';
+/** What the window does with a request the owner answered: takes it away, then goes on in the same conversation. */
+async function carryOut(req, sessionId, text = 'Access released. Go on from where you stopped.') {
+  assert.equal((await app.call('DELETE', `requests/${req.id}`)).json.taken, true);
+  return app.run({ bot: req.bot, task: text, session: sessionId, answered: true });
+}
+const openRequests = async () => (await app.call('GET', 'requests')).json.filter((r) => !r.answer);
+const onPhone = async (url) => (await (await get(`${url}/list`)).json()).map((r) => r.id);
 
 describe('the switch', () => {
   test('sending tasks is off until the owner turns it on, even with approval on', async () => {
@@ -83,8 +91,8 @@ describe('the switch', () => {
     assert.match(app.diary(), /\*\*owner\*\* turned on sending tasks from the phone/);
     const { url } = await phone();
     assert.equal((await get(`${url}/tasks`)).status, 200);
-    // No window has read the line yet: the phone is told KodeBots is not open. A window that reads it changes that.
-    assert.equal((await view(url)).open, false);
+    // The window that turned it on is open: the phone is not told otherwise while that window gets to its first reading of the line.
+    assert.equal((await view(url)).open, true);
     assert.deepEqual(await windowReads(), { on: true, waiting: [] });
     assert.equal((await view(url)).open, true);
     assert.deepEqual((await sendOn(false)).json, { on: false });
@@ -144,8 +152,8 @@ describe('asking from the phone', () => {
     for (const place of ['bots', 'vault']) assert.ok(!existsSync(path.join(app.home, place, 'phone-tasks.json')), `nothing in ${place}`);
     assert.match(app.diary(), /a task arrived from the phone for Lupa: Do the weekly report and send me the numbers\./);
     const [mine] = (await view(url)).tasks;
-    assert.deepEqual(Object.keys(mine).sort(), ['at', 'bot', 'ended', 'id', 'more', 'result', 'state', 'task']);
-    assert.deepEqual([mine.id, mine.bot, mine.state, mine.result, mine.more], [res.json.id, 'Lupa', 'waiting', '', false]);
+    assert.deepEqual(Object.keys(mine).sort(), ['at', 'bot', 'ended', 'id', 'more', 'needs', 'result', 'state', 'task']);
+    assert.deepEqual([mine.id, mine.bot, mine.state, mine.result, mine.more, mine.needs], [res.json.id, 'Lupa', 'waiting', '', false, '']);
     assert.deepEqual(await one(url, res.json.id), mine);
   });
 
@@ -198,7 +206,7 @@ describe('the computer runs it', () => {
     assert.deepEqual([done.state, done.result, done.more], ['done', '## Weekly report\n\n- Sales: 12\n- Returns: 1', false]);
     assert.ok(done.ended >= done.at);
     const [call] = app.fake.calls();
-    assert.match(call.stdin, /^Do the weekly report/);
+    assert.ok(call.stdin.startsWith(`${CONTEXT}\n\nDo the weekly report`), call.stdin.slice(0, 200));
     assert.equal(app.readJson('config', 'phone-tasks.json')[0].session, run.sessionId, 'the conversation is in the history of the computer');
     assert.equal((await app.call('GET', `sessions/${run.sessionId}`)).json.turns[0].task, 'Do the weekly report');
   });
@@ -210,7 +218,8 @@ describe('the computer runs it', () => {
     const { json } = await ask(url, 'lupa', 'This was asked on the phone');
     await claim(json.id);
     const run = await app.run({ bot: 'lupa', task: 'Something else entirely', phoneTask: json.id, session: earlier.sessionId });
-    assert.match(app.fake.calls().at(-1).stdin, /^This was asked on the phone/);
+    assert.ok(app.fake.calls().at(-1).stdin.startsWith(`${CONTEXT}\n\nThis was asked on the phone`));
+    assert.ok(!app.fake.calls().at(-1).stdin.includes('Something else entirely'));
     assert.notEqual(run.sessionId, earlier.sessionId);
     assert.equal((await one(url, json.id)).result, 'Right.');
   });
@@ -240,6 +249,68 @@ describe('the computer runs it', () => {
     const p = await one(url, id);
     assert.equal(p.state, 'failed');
     assert.match(p.result, /Claude Code is not logged in/);
+  });
+
+  test('a failure that is the text of a program stays at the computer: the phone reads one plain sentence', async () => {
+    const folder = 'C:\\Users\\maria.silva\\.kodebots\\bots\\lupa\\notes.md';
+    const detail = `ENOENT: no such file or directory, scandir '${folder}'\n    at Object.readdirSync (node:fs:1507:26)\n    at run (C:\\Users\\maria.silva\\AppData\\Local\\claude\\cli.js:9:1)`;
+    app.fake.script([{ match: 'zebra', text: detail, isError: true }]);
+    const { id, run } = await through(url, 'lupa', 'Count the zebra notes');
+    const p = await one(url, id);
+    assert.deepEqual([p.state, p.result], ['failed', "It did not work. What happened is in this bot's conversation, on the computer."]);
+    const told = [JSON.stringify(p), await (await get(`${url}/tasks`)).text(), app.read('config', 'phone-tasks.json')];
+    for (const [i, text] of told.entries()) for (const piece of ['maria.silva', 'Users', 'ENOENT', 'node:fs', 'cli.js', 'scandir']) assert.ok(!text.includes(piece), `${piece}, place ${i}`);
+    // The owner still finds the reason where it belongs.
+    assert.match((await app.call('GET', `sessions/${run.sessionId}`)).json.turns[0].result, /ENOENT/);
+    assert.match(run.done.result, /ENOENT/);
+  });
+
+  test('a failure KodeBots knows how to say is said on the phone as it is', async () => {
+    for (const [why, said] of [
+      ['Reached max turns (40)', /^The task got too long for a single round and stopped\./],
+      ['Maximum budget exceeded', /^The task stopped because it reached the spending cap per task\./],
+      ['Please run /login to continue', /^Claude Code is not logged in\./],
+    ]) {
+      app.fake.script([{ match: 'known failure', text: why, isError: true }]);
+      const { id } = await through(url, 'lupa', 'A known failure');
+      const p = await one(url, id);
+      assert.equal(p.state, 'failed');
+      assert.match(p.result, said, why);
+    }
+    url = await fresh();
+  });
+
+  test('a task from the phone is plain text: a line that would be a command at the computer is only words', async () => {
+    app.fake.reset();
+    app.fake.script([{ match: 'weekly-report', text: 'As plain text.' }]);
+    // Typed at the computer, a task that begins with "/" reaches Claude Code as written, and Claude Code runs it as a command.
+    await app.run({ bot: 'lupa', task: '/weekly-report for the shop' });
+    assert.ok(app.fake.calls().at(-1).stdin.startsWith('/weekly-report for the shop'));
+    for (const text of ['/weekly-report for the shop', '  /weekly-report again', '@Bash run the weekly-report script', '/weekly-report\n/second line']) {
+      const { run } = await through(url, 'lupa', text);
+      const got = app.fake.calls().at(-1).stdin;
+      assert.ok(got.startsWith(`${CONTEXT}\n\n${text.trim()}`), got.slice(0, 200));
+      assert.ok(!/^\s*[/@]/.test(got), 'what Claude Code receives never begins with a command or a mention');
+      assert.ok(!got.includes('[Owner request: you must use'), 'and no mention becomes an order to use a tool');
+      assert.equal((await app.call('GET', `sessions/${run.sessionId}`)).json.turns[0].task, text.trim(), 'the history keeps what was asked, as asked');
+    }
+    url = await fresh();
+  });
+
+  test('two tasks for the same bot: the second waits in the line until the first ends', async () => {
+    // The second rule first: what the bot receives for the second task may bring a piece of the first conversation along.
+    app.fake.script([{ match: 'beta sign', text: 'Second done.' }, { match: 'alpha sign', text: 'First done.' }]);
+    const a = (await ask(url, 'tinta', 'Paint the alpha sign')).json;
+    const b = (await ask(url, 'tinta', 'Paint the beta sign')).json;
+    // One window, one reading of the line: it asks for both.
+    assert.equal((await claim(a.id)).taken, true);
+    assert.deepEqual(await claim(b.id), { taken: false });
+    assert.deepEqual([(await one(url, a.id)).state, (await one(url, b.id)).state], ['working', 'waiting'], 'the phone sees the second one waiting');
+    assert.deepEqual((await windowReads()).waiting.map((p) => p.id), [b.id]);
+    await app.run({ bot: 'tinta', task: 'x', phoneTask: a.id });
+    assert.equal((await claim(b.id)).taken, true);
+    await app.run({ bot: 'tinta', task: 'x', phoneTask: b.id });
+    assert.deepEqual([(await one(url, a.id)).result, (await one(url, b.id)).result], ['First done.', 'Second done.']);
   });
 
   test('a bot that is busy keeps its task in the line until it is free', async () => {
@@ -346,6 +417,28 @@ describe('one task, one run', () => {
     assert.equal(app.read('config', 'phone-tasks.json'), before);
   });
 
+  test('a run that names a task and a bot that does not exist changes nothing, unless the bot that is gone is the task\'s own', async () => {
+    url = await fresh();
+    app.fake.reset();
+    const waiting = (await ask(url, 'lupa', 'Still waiting for a window')).json;
+    const res = await app.run({ bot: 'nobody', task: 'x', phoneTask: waiting.id });
+    assert.equal(res.status, 404);
+    assert.equal((await one(url, waiting.id)).state, 'waiting', 'a task nobody took is not ended by naming it');
+    assert.equal((await claim(waiting.id)).taken, true);
+    for (const bot of ['nobody', '../../config', '']) assert.equal((await app.run({ bot, task: 'x', phoneTask: waiting.id })).status, 404);
+    assert.deepEqual([(await one(url, waiting.id)).state, (await one(url, waiting.id)).result], ['working', ''], 'nor is one a window took, when the bot named is not its own');
+    await app.run({ bot: 'lupa', task: 'x', phoneTask: waiting.id });
+    assert.equal((await one(url, waiting.id)).state, 'done');
+    // The task's own bot went away between the window taking it and the run starting.
+    await app.call('POST', 'bots', { name: 'Visitante', role: 'Visitor' });
+    const own = (await ask(url, 'visitante', 'Do it before you go')).json;
+    assert.equal((await claim(own.id)).taken, true);
+    await app.call('DELETE', 'bots/visitante');
+    assert.equal((await app.run({ bot: 'visitante', task: 'x', phoneTask: own.id })).status, 404);
+    assert.deepEqual([(await one(url, own.id)).state, (await one(url, own.id)).result], ['failed', 'The bot of this task no longer exists.']);
+    assert.equal(app.fake.calls().length, 1);
+  });
+
   test('a task typed at the computer never shows on the phone', async () => {
     app.fake.script([{ match: 'private', text: 'Private answer at the computer.' }]);
     await app.run({ bot: 'lupa', task: 'A private task at the computer' });
@@ -390,6 +483,29 @@ describe('when KodeBots closes or the owner changes things', () => {
     assert.deepEqual(await claim(json.id), { taken: false });
   });
 
+  test('a file of tasks that cannot be read goes to the trash, with a line in the diary, before the line starts again', async () => {
+    const url = await fresh();
+    await ask(url, 'lupa', 'Kept in a file that will be torn');
+    // One character lost at the end, as a disk problem or a hand edit would leave it.
+    const torn = app.read('config', 'phone-tasks.json').trimEnd().slice(0, -1);
+    writeFileSync(file(), torn, 'utf8');
+    const before = app.trash();
+    assert.deepEqual((await view(url)).tasks, [], 'nothing in it is started by guessing');
+    const kept = app.trash().filter((n) => !before.includes(n));
+    assert.equal(kept.length, 1, 'the file as it was found is in the trash');
+    assert.match(kept[0], /^tarefas-do-celular-\d+\.json$/);
+    assert.equal(readFileSync(path.join(app.home, 'trash', kept[0]), 'utf8'), torn, 'whole, as it was');
+    const entry = (await app.call('GET', 'trash')).json.find((e) => e.name === kept[0]);
+    assert.deepEqual([entry.kind, entry.label], ['other', 'Tasks asked on the phone (file that could not be read)'], 'and the trash says what it is');
+    assert.ok(app.diary().includes(`the file of the tasks asked on the phone had parts that could not be read; it was kept in the trash as ${kept[0]}`));
+    // Once: the next readings find a line that is whole.
+    await view(url);
+    assert.equal((await ask(url, 'lupa', 'After the damage')).status, 200);
+    await windowReads();
+    assert.equal(app.trash().filter((n) => !before.includes(n)).length, 1);
+    assert.deepEqual(app.readJson('config', 'phone-tasks.json').map((p) => p.task), ['After the damage']);
+  });
+
   test('a new address ends what waited under the old one, with the reason', async () => {
     await fresh();
     const old = (await phone()).url;
@@ -411,45 +527,118 @@ describe('a task that needs the owner', () => {
     url = await fresh();
   });
 
-  test('an action the permissions refused leaves it waiting for the owner, who approves on the same page', async () => {
+  test('an access the permissions refused leaves it waiting for the owner at the computer, and the yes given there takes it to the end', async () => {
     app.fake.script([
       { match: 'Access released', text: 'Found: the supplier is open on Saturdays.' },
       { match: 'opening hours', text: 'I could not search the web.', denials: [{ tool_name: 'WebSearch' }] },
     ]);
     const { id, run } = await through(url, 'lupa', 'Find the opening hours of the supplier');
     const stopped = await one(url, id);
-    assert.deepEqual([stopped.state, stopped.result], ['needs', 'I could not search the web.']);
-    // The window asks the owner, as after any task; the question is on the phone like any other.
+    assert.deepEqual([stopped.state, stopped.result, stopped.needs], ['needs', 'I could not search the web.', 'computer']);
+    // The window asks the owner, as after any task. This question is the computer's: see tests/security for the phone's side.
     const req = (await app.call('POST', 'requests', { kind: 'access', bot: 'lupa', what: 'WebSearch', label: 'Search the web', title: 'Allow "Search the web"?', detail: 'I tried and was refused.', session: run.sessionId })).json;
-    assert.deepEqual((await (await get(`${url}/list`)).json()).map((r) => r.id), [req.id]);
-    assert.equal((await post(`${url}/answer`, { id: req.id, yes: true })).status, 200);
+    assert.equal(req.computer, true);
+    assert.deepEqual(await onPhone(url), []);
+    assert.equal((await app.call('POST', `requests/${req.id}`, { yes: true })).status, 200);
     assert.equal((await one(url, id)).state, 'needs', 'until the computer picks the work up again');
-    // The window carries the answer out: the same conversation goes on.
-    assert.equal((await app.call('DELETE', `requests/${req.id}`)).json.taken, true);
-    const more = await app.run({ bot: 'lupa', task: 'Access released to "Search the web". Go on from where you stopped.', session: run.sessionId });
+    const more = await carryOut(req, run.sessionId, 'Access released to "Search the web". Go on from where you stopped.');
     assert.equal(more.sessionId, run.sessionId);
+    assert.ok(app.fake.calls().at(-1).stdin.startsWith('Access released'), 'the continuation is the computer\'s own text, as before');
     const end = await one(url, id);
-    assert.deepEqual([end.state, end.result], ['done', 'Found: the supplier is open on Saturdays.']);
+    assert.deepEqual([end.state, end.result, end.needs], ['done', 'Found: the supplier is open on Saturdays.', '']);
   });
 
-  test('with a no the task is over, with what the bot had answered', async () => {
+  test('with a no, given at the computer, the task is over, with what the bot had answered', async () => {
     app.fake.script([{ match: 'price list', text: 'I could not open the page.', denials: [{ tool_name: 'WebFetch' }] }]);
     const { id, run } = await through(url, 'lupa', 'Read the price list of the supplier');
     const req = (await app.call('POST', 'requests', { kind: 'access', bot: 'lupa', what: 'WebFetch', label: 'Read pages', title: 'Allow "Read pages"?', session: run.sessionId })).json;
-    assert.equal((await post(`${url}/answer`, { id: req.id, yes: false })).status, 200);
+    assert.equal((await app.call('POST', `requests/${req.id}`, { yes: false })).status, 200);
     const end = await one(url, id);
-    assert.deepEqual([end.state, end.result], ['done', 'I could not open the page.']);
+    assert.deepEqual([end.state, end.result, end.needs], ['done', 'I could not open the page.', '']);
     // The conversation going on at the computer later is not this task any more.
     app.fake.script([{ match: 'later', text: 'A later answer at the computer.' }]);
     await app.run({ bot: 'lupa', task: 'Something later, at the computer', session: run.sessionId });
     assert.equal((await one(url, id)).result, 'I could not open the page.');
+    await app.call('DELETE', `requests/${req.id}`);
+  });
+
+  test('a turn typed at the computer in that conversation is the owner\'s own: the phone task neither goes on nor gets its answer', async () => {
+    url = await fresh();
+    app.fake.script([
+      { match: 'typed at the computer', text: 'A private answer, for the computer only.' },
+      { match: 'Access released', text: 'Now I could read it.' },
+      { match: 'delivery note', text: 'I could not read the file.', denials: [{ tool_name: 'Read' }] },
+    ]);
+    const { id, run } = await through(url, 'lupa', 'Read the delivery note');
+    const req = (await app.call('POST', 'requests', { kind: 'access', bot: 'lupa', what: 'Read', label: 'Read files', title: 'Allow "Read files"?', session: run.sessionId })).json;
+    const stopped = await one(url, id);
+    // No request was answered. The owner opens that conversation at the computer and types something else.
+    const typed = await app.run({ bot: 'lupa', task: 'Something typed at the computer', session: run.sessionId });
+    assert.equal(typed.sessionId, run.sessionId);
+    assert.equal(typed.done.result, 'A private answer, for the computer only.');
+    assert.deepEqual(await one(url, id), stopped, 'the phone task did not move');
+    assert.ok(!(await (await get(`${url}/tasks`)).text()).includes('private answer'));
+    // Saying "this is the answer's run" is not enough: a request has to have been answered with a yes and taken by the window.
+    const claimed = await app.run({ bot: 'lupa', task: 'Something typed at the computer, again', session: run.sessionId, answered: true });
+    assert.equal(claimed.status, 200);
+    assert.deepEqual(await one(url, id), stopped);
+    // The yes, carried out by the window, is what takes the task on. Once.
+    await app.call('POST', `requests/${req.id}`, { yes: true });
+    await carryOut(req, run.sessionId);
+    assert.deepEqual([(await one(url, id)).state, (await one(url, id)).result], ['done', 'Now I could read it.']);
+    await app.run({ bot: 'lupa', task: 'Something typed at the computer, at the end', session: run.sessionId, answered: true });
+    assert.equal((await one(url, id)).result, 'Now I could read it.');
+  });
+
+  test('a conversation that began on the phone says so: to the window, so it is not the one the next typed task continues, and in the history', async () => {
+    app.fake.script([{ match: 'Access released', text: 'Done after the yes.' }, { match: 'marked', text: 'Stopped.', denials: [{ tool_name: 'Bash' }] }, { match: 'typed', text: 'Typed.' }]);
+    const { run } = await through(url, 'lupa', 'A task that is marked');
+    assert.equal(run.events.find((e) => e.t === 'session').phone, true);
+    const typed = await app.run({ bot: 'lupa', task: 'A task typed at the computer' });
+    assert.equal(typed.events.find((e) => e.t === 'session').phone, false);
+    // The continuation after a yes is still the phone's conversation.
+    const req = (await app.call('POST', 'requests', { kind: 'access', bot: 'lupa', what: 'Bash', label: 'Commands', title: 'Allow "Commands"?', session: run.sessionId })).json;
+    await app.call('POST', `requests/${req.id}`, { yes: true });
+    const more = await carryOut(req, run.sessionId);
+    assert.equal(more.events.find((e) => e.t === 'session').phone, true);
+    const history = (await app.call('GET', 'sessions')).json;
+    assert.equal(history.find((x) => x.id === run.sessionId).phone, true);
+    assert.equal(history.find((x) => x.id === typed.sessionId).phone, undefined);
+  });
+
+  test('a question the bot leaves for a person is answered on the phone, and the yes given there takes the task on', async () => {
+    url = await fresh();
+    app.fake.script([
+      { match: 'The owner solved', text: 'Thanks, I am in. Here is the panel.' },
+      { match: 'supplier panel', text: 'I need you.\n\n```ajuda\n{"motivo":"The supplier asks for a code sent to your phone.","o_que_fazer":"Tell me when you typed it."}\n```' },
+    ]);
+    const { id, run } = await through(url, 'lupa', 'Open the supplier panel');
+    assert.deepEqual([(await one(url, id)).state, (await one(url, id)).needs], ['needs', 'here']);
+    const req = (await app.call('POST', 'requests', { kind: 'help', bot: 'lupa', title: 'The supplier asks for a code sent to your phone.', detail: 'Tell me when you typed it.', yes: 'Done, go on', no: 'Not now', session: run.sessionId })).json;
+    assert.equal(req.computer, undefined, 'only an access is the computer\'s alone');
+    assert.deepEqual(await onPhone(url), [req.id]);
+    assert.equal((await post(`${url}/answer`, { id: req.id, yes: true })).status, 200);
+    await carryOut(req, run.sessionId, 'The owner solved what you asked. Go on from where you stopped.');
+    assert.deepEqual([(await one(url, id)).state, (await one(url, id)).result], ['done', 'Thanks, I am in. Here is the panel.']);
+  });
+
+  test('no more tasks are accepted while many wait for the owner\'s answer', async () => {
+    url = await fresh();
+    const now = Date.now();
+    const waits = Array.from({ length: 10 }, (_, i) => ({ id: `pt${String(i).padStart(12, '0')}`, bot: 'lupa', botName: 'Lupa', task: `Old task ${i}`, created: now - 5 * 3_600_000 + i, state: 'needs', claimed: now - 5 * 3_600_000, started: now - 5 * 3_600_000, ended: now - 4 * 3_600_000, ok: true, why: '', result: 'Stopped.', session: '', owner: 'access' }));
+    writeFileSync(file(), JSON.stringify(waits), 'utf8');
+    assert.deepEqual(await ask(url, 'lupa', 'One more'), { status: 429, json: { error: 'needs' } });
+    writeFileSync(file(), JSON.stringify(waits.slice(1)), 'utf8');
+    assert.equal((await ask(url, 'lupa', 'One more')).status, 200);
+    assert.equal((await view(url)).tasks.length, 10, 'and none of the ones that wait was forgotten');
+    url = await fresh();
   });
 
   test('a bot that stops to ask for a person leaves the task waiting, with the reason when it wrote nothing else', async () => {
     app.fake.script([{ match: 'store panel', text: '```ajuda\n{"motivo":"The store asks for a login.","o_que_fazer":"Log in and tell me."}\n```' }]);
     const { id } = await through(url, 'lupa', 'Open the store panel');
     const p = await one(url, id);
-    assert.deepEqual([p.state, p.result], ['needs', 'The store asks for a login.']);
+    assert.deepEqual([p.state, p.result, p.needs], ['needs', 'The store asks for a login.', 'here']);
     assert.ok(!p.result.includes('ajuda') && !p.result.includes('motivo'), 'the block of the protocol is not shown');
   });
 

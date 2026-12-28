@@ -378,6 +378,8 @@ export interface SessionInfo {
   note: string;
   turns: number;
   last: string;
+  /** The conversation began as a task asked from the phone. */
+  phone?: boolean;
 }
 
 export type Session = Omit<SessionInfo, 'turns' | 'last'> & { turns: Turn[] };
@@ -391,7 +393,7 @@ export interface MachineTool {
 }
 
 export type RunEvent =
-  | { t: 'session'; id: string; team: boolean; project: string }
+  | { t: 'session'; id: string; team: boolean; project: string; phone?: boolean }
   | { t: 'start'; bot: string; mode: Mode }
   | { t: 'init'; bot: string; model: string }
   | { t: 'say'; bot: string; text: string }
@@ -523,7 +525,7 @@ export const api = {
   open: (kind: 'bot' | 'project' | 'vault' | 'home' | 'trash', id = '') => call<{ ok: boolean }>('POST', 'open', { kind, id }),
 
   /** Runs a task, calling onEvent for each streamed event. */
-  run: (input: { bot: string; task: string; project?: string; session?: string; taskId?: string; routine?: string; phoneTask?: string }, onEvent: (ev: RunEvent) => void, signal: AbortSignal) => stream<RunEvent>('run', input, onEvent, signal),
+  run: (input: { bot: string; task: string; project?: string; session?: string; taskId?: string; routine?: string; phoneTask?: string; answered?: boolean }, onEvent: (ev: RunEvent) => void, signal: AbortSignal) => stream<RunEvent>('run', input, onEvent, signal),
 
   /** What the local studio can do now and what each ability still needs. */
   studio: () => call<StudioStatus>('GET', 'studio'),

@@ -31,6 +31,8 @@ export interface PhoneTaskView {
   /** The answer, or why there is none. In the list only its beginning; `more` says there is more to read. */
   result: string;
   more: boolean;
+  /** For a task that needs the owner: whether the answer can be given on this page or only at the computer. */
+  needs: '' | 'here' | 'computer';
 }
 
 export interface PhoneTasksView {
@@ -43,8 +45,8 @@ export interface PhoneTasksView {
 }
 
 /** Why a task was not accepted. The page has a sentence for each. */
-export type PhoneAskError = 'empty' | 'long' | 'bot' | 'claude' | 'full' | 'hour';
-const ASK_STATUS: Record<PhoneAskError, number> = { empty: 400, long: 413, bot: 404, claude: 409, full: 429, hour: 429 };
+export type PhoneAskError = 'empty' | 'long' | 'bot' | 'claude' | 'full' | 'hour' | 'needs';
+const ASK_STATUS: Record<PhoneAskError, number> = { empty: 400, long: 413, bot: 404, claude: 409, full: 429, hour: 429, needs: 429 };
 
 export interface PhoneTexts {
   lang: string;
@@ -54,6 +56,8 @@ export interface PhoneTexts {
   done: string;
   gone: string;
   offline: string;
+  /** Said when the address of the page stopped working: a new one was made at the computer. */
+  moved: string;
   /** The part of the page that asks a bot for a task. */
   tasks: {
     title: string;
@@ -63,22 +67,27 @@ export interface PhoneTexts {
     send: string;
     sending: string;
     sent: string;
+    /** Said instead of `sent` while no window is open to take the task. */
+    sentClosed: string;
     closed: string;
+    /** Said when the owner turned the tasks off with the page open. */
+    off: string;
     mine: string;
     none: string;
     read: string;
     less: string;
     noAnswer: string;
-    needsHint: string;
+    needsHere: string;
+    needsComputer: string;
     states: Record<PhoneTaskState, string>;
     errors: Record<PhoneAskError | 'other', string>;
   };
 }
 
 export interface PhoneHost {
-  /** What waits for the owner right now. */
+  /** What waits for the owner right now and may be answered on the phone. */
   list(): Promise<PhoneItem[]>;
-  /** Records the owner's answer. False when the request is no longer waiting. */
+  /** Records the owner's answer. False when the request is no longer waiting, or is one that is only answered at the computer. */
   answer(id: string, yes: boolean): Promise<boolean>;
   /** Fixed texts of the page, in the owner's language. */
   texts(): PhoneTexts;
@@ -128,6 +137,7 @@ select:focus,textarea:focus,button:focus-visible{outline:3px solid #b9a9ff;outli
 .wide{display:block;width:100%;min-height:52px}
 .say{margin:12px 0 0;font-size:14px;color:#2b6a3c}.say.bad{color:#a3261c}.say:empty{display:none}
 .warn{background:#fff4dc;border-radius:12px;padding:12px;font-size:14px;color:#6b4500;margin:0 0 4px}
+main>.warn{margin:12px 0;font-size:15px}
 .task{border-left-color:#d9d4f0}.task.working{border-left-color:#6b4eff}.task.done{border-left-color:#2fa55a}.task.failed{border-left-color:#d8443a}.task.needs{border-left-color:#ffb020}
 .head{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:0 0 8px}
 .chip{font-size:12px;font-weight:800;padding:3px 10px;border-radius:999px;background:#efecff;color:#4a35c9}
@@ -150,20 +160,31 @@ button.more{display:block;width:100%;min-height:48px;margin-top:4px;color:#4a35c
 const SCRIPT = String.raw`
 const base=location.pathname.replace(/\/$/,'');
 const $=(id)=>document.getElementById(id);
-const list=$('list'),note=$('note');
+const list=$('list'),note=$('note'),stop=$('stop'),off=$('off');
+const ask=$('ask'),mine=$('mine'),who=$('who'),what=$('what'),send=$('send'),sayEl=$('say'),count=$('count'),closed=$('closed');
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n};
 const has=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
-let busy=false,tasksOn=false,listKey='';
+let busy=false,tasksOn=false,listKey='',gone=false,timer=0,isOpen=true;
+// The address stopped working: a new one was made at the computer. Asking again would only count
+// as guessing, so the page stops and says where the new code is.
+function moved(){
+  if(gone)return;gone=true;clearInterval(timer);
+  list.replaceChildren();ask.hidden=true;mine.hidden=true;off.hidden=true;note.textContent='';
+  stop.textContent=T.moved;stop.hidden=false;
+}
 async function answer(id,yes,card){
   busy=true;for(const b of card.querySelectorAll('button'))b.disabled=true;
   try{const r=await fetch(base+'/answer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,yes})});
+    if(r.status===404){busy=false;return moved()}
     note.textContent=r.ok?T.done:T.gone}catch{note.textContent=T.offline}
   busy=false;listKey='';load();
 }
 async function load(){
-  if(busy)return;
+  if(busy||gone)return;
   try{
-    const r=await fetch(base+'/list',{cache:'no-store'});if(!r.ok)throw 0;
+    const r=await fetch(base+'/list',{cache:'no-store'});
+    if(r.status===404)return moved();
+    if(gone)return;if(!r.ok)throw 0;
     const items=await r.json();
     // Drawn again only when something changed: a card must not move under the finger.
     const key=JSON.stringify([items,tasksOn]);
@@ -175,11 +196,10 @@ async function load(){
     }):tasksOn?[]:[el('div','muted',T.empty)]))}
     if(note.textContent===T.offline)note.textContent='';
     if(!items.length&&!note.textContent)note.textContent=T.hint;
-  }catch{note.textContent=T.offline}
+  }catch{if(!gone)note.textContent=T.offline}
 }
 
 // ----- asking a bot for a task -----
-const ask=$('ask'),mine=$('mine'),who=$('who'),what=$('what'),send=$('send'),sayEl=$('say'),count=$('count'),closed=$('closed');
 let max=2000,botsKey='',drawn='',last=[],sending=false;
 const whole=new Map(),opened=new Set();
 const stamp=(it)=>it.id+':'+it.state+':'+it.ended;
@@ -220,7 +240,7 @@ function card(it){
   const c=el('div','card task '+st),head=el('div','head');
   head.append(el('span','chip',T.tasks.states[st]),el('span','meta',it.bot+' · '+when(it.at)));
   c.append(head,el('p','asked',it.task));
-  if(st==='needs')c.append(el('p','hint',T.tasks.needsHint));
+  if(st==='needs')c.append(el('p','hint',it.needs==='here'?T.tasks.needsHere:T.tasks.needsComputer));
   const open=opened.has(k)&&whole.has(k),text=open?whole.get(k):it.result;
   if(text)c.append(rich(it.more&&!open?text+'…':text));
   else if(st==='done')c.append(el('p','hint',T.tasks.noAnswer));
@@ -242,17 +262,21 @@ async function toggle(it){
   opened.add(k);draw();
 }
 function turn(on){
-  if(on===tasksOn)return;
+  if(gone||on===tasksOn)return;
+  // Turned off at the computer with the page open: the form does not go away without a word.
+  off.hidden=on;
   tasksOn=on;ask.hidden=!on;mine.hidden=!on;load();
 }
 async function loadTasks(){
+  if(gone)return;
   let r;
   try{r=await fetch(base+'/tasks',{cache:'no-store'})}catch{return}
   // Anything but the list means the owner has this turned off: the page goes back to approvals only.
   if(r.status!==200)return turn(false);
   let v;try{v=await r.json()}catch{return}
+  if(gone)return;
   max=v.max;what.maxLength=max;counted();
-  closed.hidden=!!v.open;
+  isOpen=!!v.open;closed.hidden=isOpen;
   const bk=JSON.stringify(v.bots);
   if(bk!==botsKey){
     botsKey=bk;const keep=who.value;
@@ -268,23 +292,27 @@ send.onclick=async()=>{
   sending=true;send.disabled=true;send.textContent=T.tasks.sending;
   try{
     const r=await fetch(base+'/tasks',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({bot:who.value,task:text})});
-    if(r.ok){what.value='';counted();say(T.tasks.sent,false)}
+    if(r.ok){what.value='';counted();say(isOpen?T.tasks.sent:T.tasks.sentClosed,false)}
     else{let code='';try{code=String((await r.json()).error)}catch{}
-      say(has(T.tasks.errors,code)?T.tasks.errors[code]:T.tasks.errors.other,true)}
+      // Not there any more, with no word from the server: turned off, or the address changed. The next
+      // reading says which; "try again" would be untrue.
+      if(r.status===404&&!has(T.tasks.errors,code)){say('',false);load()}
+      else say(has(T.tasks.errors,code)?T.tasks.errors[code]:T.tasks.errors.other,true)}
   }catch{say(T.offline,true)}
   sending=false;send.disabled=false;send.textContent=T.tasks.send;
   loadTasks();
 };
 what.oninput=counted;
 $('asktitle').textContent=T.tasks.title;$('wholabel').textContent=T.tasks.who;$('whatlabel').textContent=T.tasks.what;
-what.placeholder=T.tasks.example;send.textContent=T.tasks.send;closed.textContent=T.tasks.closed;
-document.title=T.title;load();loadTasks();setInterval(()=>{load();loadTasks()},3000);
+what.placeholder=T.tasks.example;send.textContent=T.tasks.send;closed.textContent=T.tasks.closed;off.textContent=T.tasks.off;
+document.title=T.title;load();loadTasks();timer=setInterval(()=>{load();loadTasks()},3000);
 `;
 
 function page(texts: PhoneTexts, nonce: string) {
   // The texts go in as data and are written with textContent: nothing a bot wrote becomes markup.
   return `<!doctype html><html lang="${esc(texts.lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>KodeBots</title>
-<style>${STYLE}</style></head><body><header>KodeBots</header><main><div id="list"></div>
+<style>${STYLE}</style></head><body><header>KodeBots</header><main><p class="warn" id="stop" hidden></p><div id="list"></div>
+<p class="warn" id="off" hidden></p>
 <section id="ask" hidden><h2 id="asktitle"></h2><p class="warn" id="closed" hidden></p>
 <label for="who" id="wholabel"></label><select id="who"></select>
 <label for="what" id="whatlabel"></label><textarea id="what" rows="4"></textarea><div class="count" id="count"></div>
@@ -407,23 +435,25 @@ export class PhoneDoor {
       res.writeHead(status, { ...head, 'Content-Type': 'text/plain; charset=utf-8', ...(status === 413 ? { Connection: 'close' } : {}) });
       res.end();
     };
-    // Someone guessing the secret gets a pause after a few tries.
-    const miss = this.misses.get(from);
-    if (miss && Date.now() - miss.since > 600_000) this.misses.delete(from);
-    else if (miss && miss.n >= 10) return plain(429);
-
     const parts = (req.url ?? '').split('?')[0].split('/').filter(Boolean);
-    // One task is read by its id, one step further in than anything else.
-    const deepest = parts[2] === 'tasks' ? 4 : 3;
-    if (parts[0] !== 'p' || !parts[1] || !same(parts[1], this.token) || parts.length > deepest) {
-      // Only a wrong secret is a guess. A phone asking for /favicon.ico on its own must not lock its owner out.
-      if (parts[0] === 'p' && parts[1] && !same(parts[1], this.token)) {
+    const named = parts[0] === 'p' && !!parts[1];
+    if (!named || !same(parts[1], this.token)) {
+      // Someone guessing the secret gets a pause after a few tries. The pause is for wrong guesses
+      // only: whoever holds the right address is never shut out by the guesses of another device
+      // behind the same router, nor by their own page still open on an address that was changed.
+      const miss = this.misses.get(from);
+      if (miss && Date.now() - miss.since > 600_000) this.misses.delete(from);
+      else if (miss && miss.n >= 10) return plain(429);
+      // Only a wrong secret is a guess: a phone asking for /favicon.ico on its own is not one.
+      if (named) {
         const now = this.misses.get(from) ?? { n: 0, since: Date.now() };
         this.misses.set(from, { n: now.n + 1, since: now.since });
         if (this.misses.size > 500) this.misses.clear();
       }
       return plain(404);
     }
+    // One task is read by its id, one step further in than anything else.
+    if (parts.length > (parts[2] === 'tasks' ? 4 : 3)) return plain(404);
     const what = parts[2] ?? '';
     if (req.method === 'GET' && what === '') {
       const nonce = randomBytes(12).toString('base64');

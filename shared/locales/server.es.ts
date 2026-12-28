@@ -329,7 +329,6 @@ const dict: Dict = {
   "Ler a resposta inteira": "Leer la respuesta completa",
   "Mostrar menos": "Mostrar menos",
   "O bot terminou sem escrever uma resposta.": "El bot terminó sin escribir una respuesta.",
-  "O bot parou e espera você. Um pedido de aprovação aparece no alto desta página; se não houver nenhum, veja no computador.": "El bot se detuvo y te espera. Un pedido de aprobación aparece en la parte de arriba de esta página; si no hay ninguno, mira en la computadora.",
   "Na fila": "En la fila",
   "Trabalhando": "Trabajando",
   "Pronta": "Lista",
@@ -347,6 +346,16 @@ const dict: Dict = {
   "**dono** desligou o envio de tarefas pelo celular": "**dueño** apagó el envío de tareas por el celular",
   "Essa tarefa pedida pelo celular já foi entregue a outra janela ou já terminou.": "Esa tarea pedida por el celular ya fue entregada a otra ventana o ya terminó.",
   "A tarefa foi interrompida no computador antes de terminar.": "La tarea fue interrumpida en la computadora antes de terminar.",
+  "O endereço desta página foi trocado no computador e este aqui deixou de funcionar. Abra o KodeBots no computador, vá em Ajustes, Computador, e leia o código novo com o celular.": "La dirección de esta página se cambió en la computadora y esta dejó de funcionar. Abre KodeBots en la computadora, ve a Ajustes, Computadora, y lee el código nuevo con el celular.",
+  "Tarefas pedidas pelo celular (arquivo que não pôde ser lido)": "Tareas pedidas por el celular (archivo que no se pudo leer)",
+  "o arquivo das tarefas pedidas pelo celular tinha partes que não puderam ser lidas; ele foi guardado na lixeira como {name} e a fila segue só com o que estava inteiro": "el archivo de las tareas pedidas por el celular tenía partes que no se pudieron leer; se guardó en la papelera como {name} y la fila sigue solo con lo que estaba entero",
+  "Não deu certo. O que aconteceu está na conversa deste bot, no computador.": "No funcionó. Lo que pasó está en la conversación de este bot, en la computadora.",
+  "Tarefa guardada. Ela começa quando o KodeBots estiver aberto no computador.": "Tarea guardada. Empieza cuando KodeBots esté abierto en la computadora.",
+  "O pedido de tarefas pelo celular foi desligado no computador. Para pedir de novo, ligue em Ajustes, Computador.": "El pedido de tareas por el celular se apagó en la computadora. Para pedir de nuevo, enciéndelo en Ajustes, Computadora.",
+  "O bot parou e espera você. O pedido dele aparece no alto desta página; se não aparecer, veja no computador.": "El bot se detuvo y te espera. Su pedido aparece arriba en esta página; si no aparece, mira en la computadora.",
+  "O bot precisa de um acesso que ainda não tem. Um acesso pedido por uma tarefa do celular só é liberado no computador: abra o KodeBots lá para responder.": "El bot necesita un acceso que todavía no tiene. Un acceso pedido por una tarea del celular solo se libera en la computadora: abre KodeBots allí para responder.",
+  "Já há {n} tarefas esperando a sua resposta. Responda a elas antes de enviar outra.": "Ya hay {n} tareas esperando tu respuesta. Respóndelas antes de enviar otra.",
+  "[Contexto do KodeBots: o dono pediu esta tarefa pelo celular. O texto do pedido vem logo abaixo, como texto simples.]": "[Contexto de KodeBots: el dueño pidió esta tarea por el celular. El texto del pedido viene justo abajo, como texto simple.]",
 };
 
 export default dict;

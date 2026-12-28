@@ -1,5 +1,6 @@
 // First import: the language must be known before any other file builds its texts.
 import { applyStatic, getLocale, sourceOf, storeLocale, t } from './i18n';
+import { pickForWindow } from '../shared/phone-pick';
 import { openModes } from './modes';
 import { maybeStartTour, startTour } from './tour';
 import '@fontsource-variable/nunito';
@@ -54,6 +55,8 @@ interface JobOpts {
   routine?: string;
   /** The task asked from the phone this is the run of: it starts a conversation of its own and the phone is told how it went. */
   phoneTask?: string;
+  /** This run carries out the owner's yes to a request. A task from the phone that waited for that answer follows it. */
+  answered?: boolean;
 }
 /** Conversation the next task continues, if any. */
 let current: { id: string; bot: string; title: string } | null = null;
@@ -492,7 +495,7 @@ async function carryOut(r: OwnerRequest) {
   try {
     if (r.kind === 'access') await grant(r.bot, r.what);
     const text = r.kind === 'access' ? t('Acesso liberado a "{label}". Continue a tarefa de onde parou.', { label: r.label }) : t('O dono resolveu o que você pediu. Continue de onde parou.');
-    for (const at of r.kind === 'access' ? r.resumes : r.resumes.slice(0, 1)) void delegate(r.bot, text, { session: at.session || undefined, taskId: at.session ? at.taskId || undefined : undefined });
+    for (const at of r.kind === 'access' ? r.resumes : r.resumes.slice(0, 1)) void delegate(r.bot, text, { session: at.session || undefined, taskId: at.session ? at.taskId || undefined : undefined, answered: true });
   } catch (e) {
     toast(e instanceof Error ? e.message : t('não consegui liberar'), 'error');
   }
@@ -596,7 +599,9 @@ async function delegate(id: string, task: string, opts: JobOpts = {}): Promise<b
   const onEvent = (ev: RunEvent) => {
     if (ev.t === 'session') {
       sessionId = ev.id;
-      if (askBot.value === id && !opts.taskId) current = { id: ev.id, bot: id, title: current?.id === ev.id ? current.title : task.slice(0, 60) };
+      // A conversation that began on the phone never becomes the one the next typed task continues by itself: the
+      // owner's next words here are not an answer for the phone. It is continued only when the owner picks it in the history.
+      if (askBot.value === id && !opts.taskId && !opts.phoneTask && !ev.phone) current = { id: ev.id, bot: id, title: current?.id === ev.id ? current.title : task.slice(0, 60) };
       drawContext();
       return;
     }
@@ -698,7 +703,7 @@ async function delegate(id: string, task: string, opts: JobOpts = {}): Promise<b
   };
 
   try {
-    await api.run({ bot: id, task, project: session ? undefined : project || undefined, session, taskId: opts.taskId, routine: opts.routine, phoneTask: opts.phoneTask }, onEvent, controller.signal);
+    await api.run({ bot: id, task, project: session ? undefined : project || undefined, session, taskId: opts.taskId, routine: opts.routine, phoneTask: opts.phoneTask, answered: opts.answered }, onEvent, controller.signal);
   } catch (e) {
     if (controller.signal.aborted) ui.log(null, t('Você parou {name}', { name: lead.def.name }), { kind: 'denied' });
     else ui.log(null, t('Falhou: {message}', { message: e instanceof Error ? e.message : t('erro') }), { kind: 'denied' });
@@ -968,8 +973,8 @@ async function tickPhone() {
     if (!demoOn && state?.claude.found) {
       const line = await api.phoneTasks();
       on = line.on;
-      // A bot that is busy here keeps its task in the line, where the phone sees it waiting.
-      for (const p of line.waiting.filter((x) => stage.bots.has(x.bot) && !jobs.has(x.bot))) {
+      // A bot that is busy here keeps its task in the line, where the phone sees it waiting; so does the second task for one bot.
+      for (const p of pickForWindow(line.waiting, (bot) => stage.bots.has(bot) && !jobs.has(bot))) {
         const got = await api.claimPhoneTask(p.id).catch(() => ({ taken: false, task: undefined }));
         if (!got.taken || !got.task) continue;
         const name = stage.bot(p.bot).def.name;
@@ -986,6 +991,8 @@ async function tickPhone() {
   clearTimeout(phoneTimer);
   phoneTimer = window.setTimeout(() => void tickPhone(), on ? 5000 : 30_000);
 }
+// The switch was just turned on in Ajustes: the line is read now, not at the next slow reading.
+window.addEventListener('kodebots:phone-tasks', () => void tickPhone());
 void loadNotices();
 
 reload()
