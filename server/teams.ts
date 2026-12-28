@@ -26,7 +26,6 @@ export interface BotPart {
   role: string;
   color: string;
   shape: string;
-  model: string;
   helpers: { name: string; description: string; prompt: string }[];
   soul: string;
   proofs: { ask: string; expect: string }[];
@@ -171,11 +170,11 @@ export function settle(team: Team, names: string[]): TeamView {
   return { ...team, boss: now(team.boss), bots, routines: team.routines.map((r) => ({ ...r, bot: now(r.bot) })).filter((r) => r.bot) };
 }
 
-/** One bot written the way a bot file is. */
+/** One bot written the way a bot file is. The model is not in it: each owner keeps their own choice. */
 const botEntry = (part: BotPart) => ({
   kodebots: 'bot',
   version: 1,
-  bot: { name: part.name, role: part.role, color: part.color, shape: part.shape, model: part.model, helpers: part.helpers.map((hp) => ({ name: hp.name, description: hp.description, prompt: hp.prompt })) },
+  bot: { name: part.name, role: part.role, color: part.color, shape: part.shape, helpers: part.helpers.map((hp) => ({ name: hp.name, description: hp.description, prompt: hp.prompt })) },
   soul: part.soul,
   proofs: part.proofs.map((c) => ({ ask: c.ask, expect: c.expect })),
   connections: [...part.connections],

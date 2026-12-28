@@ -997,7 +997,8 @@ function slug(name: string) {
     .replace(/-+$/, '');
 }
 
-const modelOk = (m: string) => /^[\w.\-[\]]*$/.test(m);
+// The model goes on a command line. It starts with a letter or a digit, so it can never be read as an option.
+const modelOk = (m: string) => /^([A-Za-z0-9][\w.\-[\]]*)?$/.test(m);
 
 function cleanBot(input: Record<string, unknown>, id: string, mcpIds: string[]): BotRec {
   const color = str(input.color, 7);
@@ -1790,7 +1791,8 @@ async function botAsFile(id: string): Promise<Record<string, unknown> | null> {
   const file = {
     kodebots: 'bot',
     version: 1,
-    bot: { name: bot.name, role: bot.role, color: bot.color, shape: bot.shape, model: bot.model, helpers: bot.helpers.map((hp) => ({ name: hp.name, description: hp.description, prompt: hp.prompt })) },
+    // The model is not written: it is a choice of this owner, with this owner's plan and limits.
+    bot: { name: bot.name, role: bot.role, color: bot.color, shape: bot.shape, helpers: bot.helpers.map((hp) => ({ name: hp.name, description: hp.description, prompt: hp.prompt })) },
     soul: await botSoul(id),
     proofs: (await loadGolden(id)).cases.map((c) => ({ ask: c.ask, expect: c.expect })),
     // Only the names, so the next owner knows what to connect. No address and no credential.
@@ -1813,14 +1815,14 @@ function readBotFile(raw: Record<string, unknown>): BotPart | null {
   const name = nameLine(from.name, 30, hidden);
   if (raw.kodebots !== 'bot' || !name) return null;
   const helpers = (Array.isArray(from.helpers) ? from.helpers.slice(0, 8) : []).map(asRecord).map((hp) => ({ name: nameLine(hp.name, 30, hidden), description: oneLine(hp.description, 240, hidden), prompt: shown(hp.prompt, 6000, hidden) }));
-  const bot = cleanBot({ name, role: oneLine(from.role, 50, hidden), color: from.color, shape: from.shape, model: from.model, helpers }, '', []);
+  // The model is not read: a file must not choose what each task of this owner costs.
+  const bot = cleanBot({ name, role: oneLine(from.role, 50, hidden), color: from.color, shape: from.shape, helpers }, '', []);
   const soul = shown(raw.soul, 60_000, hidden);
   return {
     name: bot.name,
     role: bot.role,
     color: bot.color,
     shape: bot.shape,
-    model: bot.model,
     helpers: bot.helpers.map((hp) => ({ name: hp.name, description: hp.description, prompt: hp.prompt })),
     soul: soul.trim() ? soul : '',
     proofs: (Array.isArray(raw.proofs) ? raw.proofs.slice(0, 48) : []).map(asRecord).map((c) => ({ ask: shown(c.ask, 2000, hidden).trim(), expect: shown(c.expect, 600, hidden).trim() })).filter((c) => c.ask).slice(0, 12),
@@ -1907,7 +1909,7 @@ async function excludeBot(bot: BotRec, line: (kept: string) => string): Promise<
  */
 async function joinBot(part: BotPart, taken: string[]): Promise<BotRec> {
   const newId = await freeBotId(part.name, taken);
-  const bot = cleanBot({ name: part.name, role: part.role, color: part.color, shape: part.shape, model: part.model, helpers: part.helpers }, newId, []);
+  const bot = cleanBot({ name: part.name, role: part.role, color: part.color, shape: part.shape, helpers: part.helpers }, newId, []);
   await saveBot(bot, part.soul || soulTemplate(getLocale(), bot.name, bot.role, t('Descreva aqui o que este bot faz.')));
   if (part.proofs.length) {
     await fs.mkdir(path.dirname(goldenFile(newId)), { recursive: true });

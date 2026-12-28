@@ -17,7 +17,6 @@
         "role": "Coordinación de la oficina contable",
         "color": "#845ef7",
         "shape": "squircle",
-        "model": "",
         "helpers": [
           {
             "name": "Revisor de fuente y privacidad",
@@ -51,7 +50,6 @@
         "role": "Calendario de obligaciones",
         "color": "#ff922b",
         "shape": "hex",
-        "model": "",
         "helpers": [
           {
             "name": "Verificador de fechas",
@@ -85,7 +83,6 @@
         "role": "Orden y revisión de documentos",
         "color": "#2ec4b6",
         "shape": "squircle",
-        "model": "",
         "helpers": [
           {
             "name": "Verificador de sumas",
@@ -121,7 +118,6 @@
         "role": "Conversación con los clientes",
         "color": "#f06595",
         "shape": "blob",
-        "model": "",
         "helpers": [
           {
             "name": "Revisor de mensaje",
@@ -155,7 +151,6 @@
         "role": "Investigación de legislación y normas",
         "color": "#4dabf7",
         "shape": "hex",
-        "model": "",
         "helpers": [
           {
             "name": "Verificador de fuentes",

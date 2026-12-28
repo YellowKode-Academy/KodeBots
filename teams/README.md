@@ -42,7 +42,6 @@ If you send a team, say in the pull request which trade you know it from, and wh
         "role": "Coordination",
         "color": "#6b4eff",
         "shape": "squircle",
-        "model": "",
         "helpers": [{ "name": "Reviewer", "description": "When to call this helper.", "prompt": "What the helper is told to do." }]
       },
       "soul": "# Petal\n\n## Mission\n...",
@@ -56,7 +55,8 @@ If you send a team, say in the pull request which trade you know it from, and wh
 
 - Each item of `bots` is exactly a bot file, the one **Export** on a bot's screen saves. `soul` is the bot's instructions, in Markdown.
 - `orchestrator` is the name of the bot that coordinates the others.
-- `shape` is `blob`, `squircle` or `hex`. `model` stays empty, so each owner keeps the model they chose.
+- `shape` is `blob`, `squircle` or `hex`.
+- There is no `model` in the file. KodeBots does not read one from a file and does not write one, so each owner keeps the model they chose and a file cannot make every task cost more.
 - `every` is `day`, `weekdays`, `week` or `month`. `weekday` goes from 0 (Sunday) to 6 and counts when `every` is `week`; `monthDay` goes from 1 to 31 and counts when `every` is `month`. `time` is `HH:MM`.
 - `connections` are only names, so the owner knows what is worth connecting. Use the name the connection has in the KodeBots catalog (Connections screen), in the language of the file.
 

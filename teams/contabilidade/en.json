@@ -17,7 +17,6 @@
         "role": "Coordination of the accounting office",
         "color": "#845ef7",
         "shape": "squircle",
-        "model": "",
         "helpers": [
           {
             "name": "Source and privacy reviewer",
@@ -51,7 +50,6 @@
         "role": "Calendar of obligations",
         "color": "#ff922b",
         "shape": "hex",
-        "model": "",
         "helpers": [
           {
             "name": "Date checker",
@@ -85,7 +83,6 @@
         "role": "Sorting and checking documents",
         "color": "#2ec4b6",
         "shape": "squircle",
-        "model": "",
         "helpers": [
           {
             "name": "Sum checker",
@@ -121,7 +118,6 @@
         "role": "Talking to clients",
         "color": "#f06595",
         "shape": "blob",
-        "model": "",
         "helpers": [
           {
             "name": "Message reviewer",
@@ -155,7 +151,6 @@
         "role": "Research into legislation and rules",
         "color": "#4dabf7",
         "shape": "hex",
-        "model": "",
         "helpers": [
           {
             "name": "Source checker",

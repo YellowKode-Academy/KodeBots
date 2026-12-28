@@ -97,7 +97,7 @@ describe('each team, as the app reads it', () => {
           kodebots: 'team',
           version: 1,
           team: { name: team.name, kind: team.kind, icon: team.icon, description: team.description, orchestrator: team.boss },
-          bots: team.bots.map((b) => ({ kodebots: 'bot', version: 1, bot: { name: b.name, role: b.role, color: b.color, shape: b.shape, model: b.model, helpers: b.helpers }, soul: b.soul, proofs: b.proofs, connections: b.connections })),
+          bots: team.bots.map((b) => ({ kodebots: 'bot', version: 1, bot: { name: b.name, role: b.role, color: b.color, shape: b.shape, helpers: b.helpers }, soul: b.soul, proofs: b.proofs, connections: b.connections })),
           routines: team.routines,
         };
         // An unknown field, a text over the limit or a routine for a bot that is not in the file would differ here.
@@ -123,7 +123,7 @@ describe('what a shipped team must have', () => {
           assert.ok(b.soul.length >= 600, `${where}/${b.bot.name}: instructions of ${b.soul.length} letters are too thin`);
           assert.ok(b.soul.startsWith(`# ${b.bot.name}\n`), `${where}/${b.bot.name}: the instructions start with the bot's name as a title`);
           assert.ok((b.soul.match(/^## /gm) ?? []).length >= 4, `${where}/${b.bot.name}: mission, how it works, limits and tone of voice`);
-          assert.equal(b.bot.model, '', `${where}/${b.bot.name}: the model is the owner's choice`);
+          assert.ok(!('model' in b.bot), `${where}/${b.bot.name}: no model in the file, it is the owner's choice`);
           assert.ok(!STARTERS.includes(b.bot.name.toLowerCase()), `${where}/${b.bot.name}: the name of a starter bot`);
           for (const hp of b.bot.helpers) assert.ok(hp.name && hp.description.length >= 20 && hp.prompt.length >= 80, `${where}/${b.bot.name}: a helper says when to call it and what it does`);
         }

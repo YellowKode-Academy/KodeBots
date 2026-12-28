@@ -17,7 +17,6 @@
         "role": "Coordenação do escritório contábil",
         "color": "#845ef7",
         "shape": "squircle",
-        "model": "",
         "helpers": [
           {
             "name": "Revisor de fonte e sigilo",
@@ -51,7 +50,6 @@
         "role": "Calendário de obrigações",
         "color": "#ff922b",
         "shape": "hex",
-        "model": "",
         "helpers": [
           {
             "name": "Conferente de datas",
@@ -85,7 +83,6 @@
         "role": "Organização e conferência de documentos",
         "color": "#2ec4b6",
         "shape": "squircle",
-        "model": "",
         "helpers": [
           {
             "name": "Conferente de somas",
@@ -121,7 +118,6 @@
         "role": "Conversa com os clientes",
         "color": "#f06595",
         "shape": "blob",
-        "model": "",
         "helpers": [
           {
             "name": "Revisor de mensagem",
@@ -155,7 +151,6 @@
         "role": "Pesquisa de legislação e normas",
         "color": "#4dabf7",
         "shape": "hex",
-        "model": "",
         "helpers": [
           {
             "name": "Conferente de fontes",
