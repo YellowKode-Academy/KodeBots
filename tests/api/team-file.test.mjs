@@ -292,11 +292,6 @@ describe('the built app finds the gallery', () => {
     assert.equal(teams.galleryDir(path.join(built, 'server')), path.join(built, 'server', 'teams'), 'the copy that ships with the server comes first');
   });
 
-  test('the build script copies the teams beside the server', () => {
-    const script = readFileSync(path.join(ROOT, 'scripts', 'build-app.mjs'), 'utf8');
-    assert.match(script, /cp\(path\.join\(root, 'teams'\), path\.join\(out, 'teams'\)/);
-  });
-
   test('a gallery file the app cannot read is left out, and the rest is still listed', async () => {
     // The reader is the one the routes use: a broken file among good ones must not take the gallery down.
     const teams = await app.load('/server/teams.ts');

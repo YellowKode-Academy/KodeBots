@@ -148,19 +148,24 @@ Two or three sentences a business owner understands, saying what the team does f
 
 `tests/api/teams-gallery.test.mjs` reads every folder here and fails when:
 
-- one of the three languages is missing, or a file is not valid JSON;
+- one of the three languages is missing, a file is not valid JSON, or the folder holds anything besides `pt.json`, `en.json` and `es.json` (only those three files are copied into the app);
 - the file is not exactly what the app would keep of it (an unknown field, a text over the limit, a routine for a bot that is not in the file);
 - the three languages do not have the same bots (names, colors, shapes), the same number of helpers, proofs, connections and routines, and the same schedules, or a text is still the Portuguese one;
 - the team has no orchestrator, fewer than 4 or more than 5 bots, a bot with fewer than 2 or more than 3 proofs, or fewer than 2 or more than 3 routines;
 - a bot's name is not one word of 3 to 12 letters (a capital, then lowercase), is a word the app already uses, is the name of one of the bots every company starts with, or is the name of a bot of another team (accents ignored);
-- a bot's instructions do not start with `# Name`, have fewer than four sections, are shorter than 600 or longer than 6000 characters, do not have the mission as the first section, have a first mission sentence that ends after character 220 or carries a parenthesis, or have no limits section with at least three limits, one per line;
+- a bot's instructions do not start with `# Name`, have fewer than four `## ` sections, are shorter than 600 or longer than 6000 characters, do not have the mission as the first section, have a first mission sentence that ends after character 220 or carries a parenthesis, or have no limits section with at least three limits, one per line;
+- a helper has no name, a description shorter than 20 characters or instructions shorter than 80; a proof has a request or an expected answer shorter than 15 characters; a routine's request is shorter than 60 characters; the description of the team is shorter than 80 characters or its kind shorter than 5;
 - a routine does not end with the "do not send anything" sentence, or its bot has no helper;
 - a bot that suggests a connection has no "without the connection" sentence, or a connection name is not in the catalog (`src/catalog.ts`) in the language of the file, or the name of a product appears in a text;
 - a specialist's instructions tell it to ask, pass work to or check with a colleague by name;
 - the description does not carry the drafts sentence, or no proof of the team expects a refusal;
 - a text uses another verb for deleting, or the English file has a British spelling;
-- a file has a link, an e-mail address or a path of somebody's computer.
+- any text, in any language, has a character that cannot be seen (a zero-width or direction character, a tag character, a control character other than a line break or a tab);
+- any text, in any language, has a link, an address written without `https://` (`example.net/page`), a phone link, a number of eight digits or more (a phone number, a payment key, an account; amounts of money and the number of a law are fine), an e-mail address, a command or the name of a program file (`.sh`, `.exe`, `.cmd`), HTML or a Markdown link or image, a path of somebody's computer, or something the credential check recognizes (the rules of `npm run leaks`, plus a password typed as `password: …`);
+- a bot carries a `model`.
 
 Sizes the app accepts: a team has at most 8 bots and 12 routines; a bot name 30 characters, a role 50; up to 8 helpers per bot (name 30, description 240 on one line, instructions 6000); up to 12 proofs (request 2000, expected answer 600); a routine name 60 and its request 4000; a team name 60, its kind 80, its description 600 on one line.
 
-Everything else on this page is checked by the person who reads the team.
+The same rules are tried, in the test itself, on a copy of a shipped team with one harmful thing added to one text of one language, so a rule that stops catching it fails too.
+
+Everything else on this page is checked by the person who reads the team, in each of the three languages: the test compares the shape of the three files, never their meaning, so a sentence that exists only in one language is found only by reading that language. In particular, nothing automatic reads what a proof expects: a proof that tells the checker what to conclude, instead of saying what a good answer has, is caught by the reader.

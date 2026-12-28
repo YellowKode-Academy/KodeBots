@@ -6,6 +6,7 @@ import { cp, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'vite';
+import { copyTeams } from './copy-teams.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const out = path.join(root, 'dist', 'server');
@@ -23,6 +24,6 @@ for (const dir of ['hooks', 'skills', 'local']) {
 }
 // The gallery of ready teams lives at the root of the repository, where people contribute to it.
 // The built server looks for it beside itself, like the starter skills.
-await rm(path.join(out, 'teams'), { recursive: true, force: true });
-await cp(path.join(root, 'teams'), path.join(out, 'teams'), { recursive: true });
+// Only the three language files of each team go in: nothing else that sits in a team folder ships.
+await copyTeams(path.join(root, 'teams'), path.join(out, 'teams'));
 console.log('KodeBots app built in dist/. Start it with: node bin/kodebots.mjs');
