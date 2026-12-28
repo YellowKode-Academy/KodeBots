@@ -36,6 +36,8 @@ const askInput = $<HTMLTextAreaElement>('ask-input');
 const askBtn = $<HTMLButtonElement>('ask-btn');
 const askContext = $('ask-context');
 const demoBtn = $<HTMLButtonElement>('demo-btn');
+// The game is a page of its own, opened by a plain link: this only tells it the language of the app.
+$<HTMLAnchorElement>('game-door').href = '/game/index.html?lang=' + getLocale();
 const botCard = $('bot-card');
 const onboard = $<HTMLDialogElement>('onboard');
 const life = new Life(stage, () => !office.hidden && !document.hidden);

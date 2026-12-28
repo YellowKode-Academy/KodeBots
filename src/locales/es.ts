@@ -8,7 +8,8 @@ import modes from './es/modes';
 import tour from './es/tour';
 import extras from './es/extras';
 import routines from './es/routines';
+import game from './es/game';
 
-const all: Dict = { ...shell, ...bots, ...settings, ...work, ...connections, ...modes, ...tour, ...extras, ...routines, };
+const all: Dict = { ...shell, ...bots, ...settings, ...work, ...connections, ...modes, ...tour, ...extras, ...routines, ...game, };
 
 export default all;
