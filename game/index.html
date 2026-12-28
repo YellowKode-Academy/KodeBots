@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#f5efe4" />
+    <meta name="description" content="A small game with the KodeBots bots: send each job to the right bot before the work buries you." />
+    <!-- Drawn by the page itself when it starts: the game ships no image file. -->
+    <link rel="icon" id="icon" href="data:," />
+    <title>Delegate! A KodeBots game</title>
+  </head>
+  <body>
+    <div id="game">
+      <canvas id="field" tabindex="0" role="application" data-k-label="field"></canvas>
+
+      <div id="bar">
+        <button id="lang" type="button" data-k-label="language">EN</button>
+        <button id="mute" type="button" data-k-label="sound" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor" />
+            <path class="waves" d="M15 9.2a4 4 0 0 1 0 5.6M17.3 6.9a7.2 7.2 0 0 1 0 10.2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" />
+            <path class="cross" d="M15.5 9.5l5 5m0-5l-5 5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" />
+          </svg>
+        </button>
+        <button id="pause" type="button" data-k-label="pause" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path class="bars" d="M8 5.5v13M16 5.5v13" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" />
+            <path class="go" d="M8 5l11 7-11 7z" fill="currentColor" />
+          </svg>
+        </button>
+      </div>
+
+      <section id="title" class="screen" hidden>
+        <div class="card">
+          <h1 data-k="name">Delegate!</h1>
+          <p data-k="tagline"></p>
+          <button id="play" class="primary" type="button" data-k="play">Play</button>
+          <p class="keys" data-k="keys"></p>
+        </div>
+      </section>
+
+      <section id="paused" class="screen dim" hidden>
+        <div class="card">
+          <h2 data-k="paused">Paused</h2>
+          <div class="actions">
+            <button id="resume" class="primary" type="button" data-k="resume">Continue</button>
+            <button id="restart" type="button" data-k="restart">Start over</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="end" class="screen dim" hidden>
+        <div class="card">
+          <h2 id="end-title"></h2>
+          <div class="score"><span data-k="score">Score</span><strong id="end-score">0</strong></div>
+          <p class="stats"><span id="end-best"></span><span id="end-combo"></span></p>
+          <div class="actions">
+            <button id="again" class="primary" type="button" data-k="again">Play again</button>
+            <button id="share" type="button" data-k="share">Share</button>
+          </div>
+          <p class="about" data-k="about"></p>
+          <a id="link" href="https://github.com/YellowKode-Academy/KodeBots" target="_blank" rel="noopener noreferrer" data-k="link">See KodeBots on GitHub</a>
+        </div>
+      </section>
+    </div>
+    <noscript><p class="noscript" data-k="noscript">This game needs JavaScript.</p></noscript>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

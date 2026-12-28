@@ -6,11 +6,14 @@ import { cp, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'vite';
+import { buildGame } from './build-game.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const out = path.join(root, 'dist', 'server');
 
 await build({ root, logLevel: 'warn' });
+// The game is a page of its own inside the screens: dist/game, with relative addresses only.
+await buildGame();
 await build({
   root,
   logLevel: 'warn',
