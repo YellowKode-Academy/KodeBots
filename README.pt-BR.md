@@ -8,6 +8,8 @@ O KodeBots é uma página local que conversa com o **Claude Code que já está i
 
 Código aberto, gratuito, licença MIT. Os dados ficam no seu computador. A interface está em inglês (padrão), espanhol e português: troque em **Ajustes → Idioma do KodeBots** ou no primeiro passo do guia.
 
+**[⬇ Baixar o KodeBots](https://github.com/YellowKode-Academy/KodeBots/releases/latest)** para Windows, Mac ou Linux. Um arquivo só, e você não instala o Node.js. [Como instalar](#instalar).
+
 https://github.com/user-attachments/assets/e3336818-af4b-4718-bc28-f61d5616abd8
 
 A demonstração tem 73 segundos, com som e narração em inglês. Se o vídeo não aparecer acima, [abra o arquivo do vídeo](docs/media/kodebots-demo.mp4).
