@@ -321,6 +321,7 @@ const dict: Dict = {
   "Dê um nome ao time antes de exportar.": "Give the team a name before exporting.",
   "Escolha pelo menos um bot para o time.": "Choose at least one bot for the team.",
   "Um time tem no máximo {n} bots. Desmarque alguns e tente de novo.": "A team has at most {n} bots. Untick some and try again.",
+  "As rotinas de {name} foram desligadas, porque o bot foi excluído: {list}": "The routines of {name} were turned off, because the bot was deleted: {list}",
 };
 
 export default dict;

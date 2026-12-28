@@ -99,14 +99,28 @@ describe('restoring', () => {
     assert.ok((await app.state()).bots.some((b) => b.id === bot.id));
   });
 
-  test('a bot is not restored over another bot that took its place', async () => {
+  test('a new bot with the same name does not take the place of the one in the trash', async () => {
+    const bot = (await app.call('POST', 'bots', { name: 'Lugar Guardado', role: 'The first one' })).json;
+    await app.call('DELETE', `bots/${bot.id}`);
+    const next = (await app.call('POST', 'bots', { name: 'Lugar Guardado', role: 'The new one' })).json;
+    assert.notEqual(next.id, bot.id, 'the id of the bot in the trash is kept for it');
+    const entry = await entryOf('bot', 'Lugar Guardado');
+    const res = await restore(entry.name);
+    assert.equal(res.status, 200, res.text);
+    assert.equal((await app.call('GET', `bots/${bot.id}`)).json.role, 'The first one');
+    assert.equal((await app.call('GET', `bots/${next.id}`)).json.role, 'The new one');
+  });
+
+  test('a bot is not restored over a folder that took its place', async () => {
     const bot = (await app.call('POST', 'bots', { name: 'Lugar Ocupado' })).json;
     await app.call('DELETE', `bots/${bot.id}`);
-    await app.call('POST', 'bots', { name: 'Lugar Ocupado', role: 'The new one' });
+    // Something outside the app put a folder where the bot was.
+    mkdirSync(path.join(app.home, 'bots', bot.id), { recursive: true });
+    writeFileSync(path.join(app.home, 'bots', bot.id, 'kept.txt'), 'kept by hand', 'utf8');
     const entry = await entryOf('bot', 'Lugar Ocupado');
     const res = await restore(entry.name);
     assertClientError(res, app.home);
-    assert.equal((await app.call('GET', `bots/${bot.id}`)).json.role, 'The new one');
+    assert.equal(app.read('bots', bot.id, 'kept.txt'), 'kept by hand');
     assert.ok((await trash()).some((e) => e.name === entry.name), 'still in the trash');
   });
 

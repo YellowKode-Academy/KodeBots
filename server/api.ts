@@ -1830,17 +1830,83 @@ function readBotFile(raw: Record<string, unknown>): BotPart | null {
   };
 }
 
+// Names Windows keeps for devices cannot be folders, "empty" is the file of the runs that have no
+// connection, and "voce" is how the task board writes the owner.
+const RESERVED_ID = /^(con|prn|aux|nul|com\d|lpt\d|empty|voce)$/;
+
+/** Ids of the bots that are in the trash: any of them may come back to its place. */
+async function trashedBotIds(): Promise<Set<string>> {
+  const ids = new Set<string>();
+  for (const e of await fs.readdir(TRASH, { withFileTypes: true }).catch(() => [])) {
+    if (!e.isDirectory()) continue;
+    const id = str((await readJson<Record<string, unknown> | null>(path.join(TRASH, e.name, 'bot.json'), null))?.id, 40);
+    if (id) ids.add(id);
+  }
+  return ids;
+}
+
+/**
+ * An id for a new bot. An id is free only when nobody has it and nothing still speaks of it: a bot
+ * that takes the id of one that was excluded would inherit what that one left under the id (a
+ * routine, a memory, proofs, a limit of its own) and would stop it from coming back from the trash.
+ * `taken` are the ids in use.
+ */
+async function freeBotId(name: string, taken: string[]): Promise<string> {
+  const plain = slug(name) || 'bot';
+  const base = RESERVED_ID.test(plain) ? `bot-${plain}` : plain;
+  const [trashed, routines, settings] = await Promise.all([trashedBotIds(), loadRoutines(), loadSettings()]);
+  const used = async (id: string) =>
+    taken.includes(id) ||
+    trashed.has(id) ||
+    routines.some((r) => r.bot === id) ||
+    id in (settings.botBudgets ?? {}) ||
+    (await exists(botDir(id))) ||
+    (await exists(botFile(id))) ||
+    (await exists(soulApproved(id))) ||
+    (await exists(memoryApproved(id))) ||
+    (await exists(goldenFile(id)));
+  let id = base;
+  for (let n = 2; await used(id); n++) id = `${base}-${n}`;
+  return id;
+}
+
+/**
+ * Takes a bot out of the company. Nothing is destroyed: its folder, its record, its approved texts
+ * and its proofs go to the trash together, so the whole bot can come back. Its routines are turned
+ * off, because a routine that is on must never wake up on whatever bot gets this id next.
+ * `line` writes the diary entry from the name the bot got in the trash.
+ */
+async function excludeBot(bot: BotRec, line: (kept: string) => string): Promise<string> {
+  const id = bot.id;
+  const kept = await inTurn(`bot:${id}`, async () => {
+    const name = await toTrash(botDir(id), id, { kind: 'bot', label: bot.name });
+    // The record goes along, so the trash holds the whole bot.
+    await fs.rename(botFile(id), path.join(TRASH, name, 'bot.json')).catch(() => undefined);
+    await fs.rename(soulApproved(id), path.join(TRASH, name, 'SOUL.aprovado.md')).catch(() => undefined);
+    await fs.rename(memoryApproved(id), path.join(TRASH, name, 'MEMORIA.aprovada.md')).catch(() => undefined);
+    await fs.rename(goldenFile(id), path.join(TRASH, name, 'provas.json')).catch(() => undefined);
+    legacyBots.delete(id);
+    for (const f of [mcpRunFile(id), path.join(RUN_DIR, `${id}.settings.json`)]) await fs.rm(f, { force: true }).catch(() => undefined);
+    return name;
+  });
+  await diary(line(kept));
+  const routines = await loadRoutines();
+  const mine = routines.filter((r) => r.bot === id && r.on);
+  if (mine.length) {
+    await saveRoutines(routines.map((r) => (r.bot === id ? { ...r, on: false } : r)));
+    await diary(t('As rotinas de {name} foram desligadas, porque o bot foi excluído: {list}', { name: bot.name, list: mine.map((r) => r.name).join(', ') }));
+  }
+  const settings = await loadSettings();
+  if (settings.orchestrator === id) await writeJson(path.join(HOME, 'settings.json'), { ...settings, orchestrator: '' });
+  return kept;
+}
+
 /**
  * Creates the bot a file described, beside the ones that exist: an id nobody has, no connection
  * and the default autonomy. `taken` are the ids in use.
  */
 async function joinBot(part: BotPart, taken: string[]): Promise<BotRec> {
-  const plain = slug(part.name) || 'bot';
-  // Names Windows keeps for devices cannot be folders, and "empty" is the file of the runs that have no connection.
-  const base = /^(con|prn|aux|nul|com\d|lpt\d|empty)$/.test(plain) ? `bot-${plain}` : plain;
-  let newId = base;
-  // A folder or a record left behind under this id is not written over either.
-  for (let n = 2; taken.includes(newId) || (await exists(botDir(newId))) || (await exists(botFile(newId))); n++) newId = `${base}-${n}`;
+  const newId = await freeBotId(part.name, taken);
   const bot = cleanBot({ name: part.name, role: part.role, color: part.color, shape: part.shape, model: part.model, helpers: part.helpers }, newId, []);
   await saveBot(bot, part.soul || soulTemplate(getLocale(), bot.name, bot.role, t('Descreva aqui o que este bot faz.')));
   if (part.proofs.length) {
@@ -2303,10 +2369,8 @@ async function answer(req: IncomingMessage, res: ServerResponse, url: URL, parts
     case 'POST bots': {
       const body = await readBody(req);
       if (!str(body.name, 30)) return send(res, 400, { error: t('dê um nome para o bot') });
-      const existing = (await listBots()).map((b) => b.id);
-      const base = slug(String(body.name ?? '')) || 'bot';
-      let newId = base;
-      for (let n = 2; existing.includes(newId); n++) newId = `${base}-${n}`;
+      // The same rule as a bot from a file: an id that something left behind still uses is not taken.
+      const newId = await freeBotId(String(body.name ?? ''), (await listBots()).map((b) => b.id));
       const bot = cleanBot(body, newId, (await loadMcps()).map((m) => m.id));
       await saveBot(bot, String(body.soul ?? soulTemplate(getLocale(), bot.name, bot.role, t('Descreva aqui o que este bot faz.'))));
       return send(res, 200, bot);
@@ -2397,20 +2461,7 @@ async function answer(req: IncomingMessage, res: ServerResponse, url: URL, parts
       // Its folder is where the task is running right now.
       if (busyBots.has(id)) return send(res, 409, { error: t('{name} está com uma tarefa agora. Espere terminar ou pare a tarefa antes de excluir.', { name: bot.name }) });
       // Moved to a trash folder, never deleted: the bot's work files stay recoverable.
-      const kept = await inTurn(`bot:${id}`, async () => {
-        const name = await toTrash(botDir(id), id, { kind: 'bot', label: bot.name });
-        // The record goes along, so the trash holds the whole bot.
-        await fs.rename(botFile(id), path.join(TRASH, name, 'bot.json')).catch(() => undefined);
-        await fs.rename(soulApproved(id), path.join(TRASH, name, 'SOUL.aprovado.md')).catch(() => undefined);
-        await fs.rename(memoryApproved(id), path.join(TRASH, name, 'MEMORIA.aprovada.md')).catch(() => undefined);
-        await fs.rename(goldenFile(id), path.join(TRASH, name, 'provas.json')).catch(() => undefined);
-        legacyBots.delete(id);
-        for (const f of [mcpRunFile(id), path.join(RUN_DIR, `${id}.settings.json`)]) await fs.rm(f, { force: true }).catch(() => undefined);
-        return name;
-      });
-      await diary(t('**dono** excluiu o bot {name}; a pasta dele está em trash/{file}', { name: bot.name, file: kept }));
-      const settings = await loadSettings();
-      if (settings.orchestrator === id) await writeJson(path.join(HOME, 'settings.json'), { ...settings, orchestrator: '' });
+      await excludeBot(bot, (kept) => t('**dono** excluiu o bot {name}; a pasta dele está em trash/{file}', { name: bot.name, file: kept }));
       return send(res, 200, { ok: true });
     }
 

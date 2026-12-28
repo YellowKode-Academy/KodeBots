@@ -367,7 +367,9 @@ describe('delete', () => {
 
   test('a name that was deleted can be used again and the old copy stays in the trash', async () => {
     const again = await create({ name: 'Descartável' });
-    assert.equal(again.id, 'descartavel');
+    // The name is free again. The id stays with the bot in the trash, which may still come back.
+    assert.equal(again.name, 'Descartável');
+    assert.equal(again.id, 'descartavel-2');
     assert.equal((await app.call('DELETE', `bots/${again.id}`)).status, 200);
     assert.equal(app.trash().filter((n) => n.startsWith('descartavel-')).length, 2);
   });
