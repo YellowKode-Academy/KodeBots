@@ -6,3 +6,5 @@ dist
 *.local
 .playwright-mcp
 kb-*.png
+# copies of the repository where helpers work in parallel
+/.claude/worktrees/
