@@ -69,3 +69,27 @@ describe('what is said about text nobody could see', () => {
     assert.equal(seen.hidden, 5);
   });
 });
+
+describe('what is said about a saved team file', () => {
+  test('nothing when the file holds everything', () => {
+    assert.deepEqual(logic.leftNotes({ routines: 0, tasksCut: [], soulsCut: [], masked: false }), []);
+    assert.deepEqual(logic.leftNotes(undefined), []);
+  });
+
+  test('one sentence for each thing that was left out, cut or masked', () => {
+    const notes = logic.leftNotes({ routines: 2, tasksCut: ['Cobrança'], soulsCut: ['Guia', 'Ponte'], masked: true });
+    assert.equal(notes.length, 4);
+    assert.match(notes[0], /^2 rotinas destes bots ficaram de fora do arquivo, que leva no máximo 12\.$/);
+    assert.match(notes[1], /cortada no fim: Cobrança$/);
+    assert.match(notes[2], /cortadas no fim: Guia, Ponte$/);
+    assert.match(notes[3], /trocada por •••/);
+    assert.match(logic.leftNotes({ routines: 1, tasksCut: [], soulsCut: [], masked: false })[0], /^Uma rotina destes bots ficou de fora/);
+  });
+
+  test('the file is named after the team, in plain letters', () => {
+    assert.equal(logic.teamFileName('Consórcios & Cia.'), 'consorcios-cia.kodeteam.json');
+    assert.equal(logic.teamFileName('  ../..\\evil  '), 'evil.kodeteam.json');
+    assert.equal(logic.teamFileName('💐'), 'time.kodeteam.json');
+    assert.ok(logic.teamFileName('a'.repeat(200)).length <= 54);
+  });
+});

@@ -328,6 +328,12 @@ const dict: Dict = {
   "{name} terminou a resposta pedindo para repassar tarefas a outros bots, e nada foi repassado: só o orquestrador da empresa divide o trabalho. Para {name} dividir o trabalho, escolha-o como orquestrador na página dele, na aba \"Como trabalha\".": "{name} terminó la respuesta pidiendo pasar tareas a otros bots, y no se pasó nada: solo el coordinador de la empresa reparte el trabajo. Para que {name} reparta el trabajo, elígelo como coordinador en su página, en la pestaña \"Cómo trabaja\".",
   "{name} tentou passar uma tarefa para \"{who}\", mas nenhum bot da empresa tem esse nome. Essa tarefa não foi repassada.": "{name} intentó pasar una tarea a \"{who}\", pero ningún bot de la empresa tiene ese nombre. Esa tarea no se pasó.",
   "{name} tentou passar uma tarefa para \"{who}\", mas mais de um bot da empresa tem esse nome. Essa tarefa não foi repassada: dê nomes diferentes a esses bots.": "{name} intentó pasar una tarea a \"{who}\", pero más de un bot de la empresa tiene ese nombre. Esa tarea no se pasó: dales nombres distintos a esos bots.",
+  "{bot}: no nome ou na função": "{bot}: en el nombre o la función",
+  "{bot}: nas instruções, linha {lines}": "{bot}: en las instrucciones, línea {lines}",
+  "{bot}: no ajudante {helper}": "{bot}: en el ayudante {helper}",
+  "{bot}: nas provas": "{bot}: en las pruebas",
+  "no nome ou na descrição do time": "en el nombre o la descripción del equipo",
+  "na rotina \"{name}\", de {bot}": "en la rutina \"{name}\", de {bot}",
 };
 
 export default dict;

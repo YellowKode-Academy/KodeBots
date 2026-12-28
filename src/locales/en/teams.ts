@@ -77,6 +77,15 @@ const dict: Dict = {
   "Já existem na empresa bots com estes nomes, então os deste time entram com outro nome: {list}. Só o título das instruções de cada um muda. O resto das instruções do time ainda fala nos nomes originais, que nesta empresa são de outros bots: depois de instalar, abra as instruções e troque os nomes que mudaram.": "The company already has bots with these names, so the ones of this team come in with another name: {list}. Only the title of each one's instructions changes. The rest of the team's instructions still uses the original names, which in this company belong to other bots: after installing, open the instructions and change the names that changed.",
   "Hoje quem recebe os seus pedidos e divide o trabalho é {current}.": "Today the bot that receives your requests and divides the work is {current}.",
   "Hoje nenhum bot divide o trabalho da empresa.": "Today no bot divides the work of the company.",
+  "Uma rotina destes bots ficou de fora do arquivo, que leva no máximo {max}.": "One routine of these bots was left out of the file, which holds {max} at most.",
+  "{n} rotinas destes bots ficaram de fora do arquivo, que leva no máximo {max}.": "{n} routines of these bots were left out of the file, which holds {max} at most.",
+  "A tarefa destas rotinas é longa demais para o arquivo e foi cortada no fim: {list}": "The task of these routines is too long for the file and was cut at the end: {list}",
+  "As instruções destes bots são longas demais para o arquivo e foram cortadas no fim: {list}": "The instructions of these bots are too long for the file and were cut at the end: {list}",
+  "Uma credencial guardada nas suas conexões aparecia em um texto e foi trocada por ••• no arquivo.": "A credential kept in your connections appeared in a text and was replaced by ••• in the file.",
+  "Parece haver uma senha, uma chave ou outra credencial nestes lugares. Quem receber o arquivo vai poder ler. Corrija o texto e exporte de novo, ou salve assim mesmo se não for uma credencial.": "There seems to be a password, a key or another credential in these places. Whoever gets the file will be able to read it. Fix the text and export again, or save anyway if it is not a credential.",
+  "Não é credencial: salvar assim mesmo": "It is not a credential: save anyway",
+  "O arquivo foi salvo, mas não leva tudo: ": "The file was saved, but it does not hold everything: ",
+  "Parece haver uma senha, uma chave ou outra credencial neste bot ({places}). Quem receber o arquivo vai poder ler. Salvar o arquivo assim mesmo?": "There seems to be a password, a key or another credential in this bot ({places}). Whoever gets the file will be able to read it. Save the file anyway?",
 };
 
 export default dict;

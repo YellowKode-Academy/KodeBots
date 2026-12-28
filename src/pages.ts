@@ -592,6 +592,9 @@ export async function editBot(ctx: Ctx, id: string | null, draft: Draft | null) 
           title: t('Salva este bot em um arquivo para você compartilhar. Vão as instruções, os ajudantes e as provas. Não vão a memória, as conversas, as permissões, as conexões nem as credenciais.'),
           onclick: async () => {
             try {
+              // Where a credential seems to be is shown before the file exists, never the value.
+              const { places } = await api.exportBotPlaces(id);
+              if (places.length && !confirm(t('Parece haver uma senha, uma chave ou outra credencial neste bot ({places}). Quem receber o arquivo vai poder ler. Salvar o arquivo assim mesmo?', { places: places.join('; ') }))) return;
               const file = await api.exportBot(id);
               const link = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' })), download: `${id}.kodebot.json` });
               document.body.append(link);

@@ -6,7 +6,7 @@ import { h, toast } from './dom';
 import { t } from './i18n';
 import { errorText, field, type Ctx } from './pages';
 import { scheduleText } from './pages-routines';
-import { bossChoices, bossTicked, hiddenNote, renameNote, type BossNow } from './teams-logic';
+import { bossChoices, bossTicked, hiddenNote, leftNotes, renameNote, teamFileName, type BossNow, type Left } from './teams-logic';
 
 interface TeamBot {
   name: string;
@@ -65,7 +65,8 @@ const teamsApi = {
   /** Reads a file and says what it would create. Nothing is created. */
   check: (file: unknown) => call<TeamPreview>('POST', 'team-check', { file }),
   install: (source: Source, boss: boolean) => call<TeamMade>('POST', 'team-import', { ...source, boss }),
-  save: (body: { name: string; kind: string; description: string; bots: string[]; routines: boolean }) => call<Record<string, unknown>>('POST', 'team-export', body),
+  /** Answers the file and what it left out, or the places where a credential seems to be, for the owner to look at first. */
+  save: (body: { name: string; kind: string; description: string; bots: string[]; routines: boolean; sure: boolean }) => call<{ file?: Record<string, unknown>; left?: Left; places?: string[] }>('POST', 'team-export', body),
 };
 
 /** The bots every company starts with. While they are all there is, the office offers the gallery. */
@@ -267,27 +268,47 @@ export function openTeams(ctx: Ctx) {
       error.hidden = false;
       error.textContent = text;
     };
+    /** What the owner has to look at: where a credential seems to be, or what the saved file left out. */
+    const notice = h('div', { hidden: true });
     const save = h('button.primary', { type: 'button' }, t('Salvar o arquivo do time'));
-    save.onclick = async () => {
+    const attempt = async (sure: boolean) => {
       const chosen = bots.filter((b) => picks.get(b.id)?.checked).map((b) => b.id);
       if (!name.value.trim()) return fail(t('Dê um nome ao time antes de exportar.')), name.focus();
       if (!chosen.length) return fail(t('Escolha pelo menos um bot para o time.'));
       save.disabled = true;
+      error.hidden = true;
+      notice.hidden = true;
       try {
-        const file = await teamsApi.save({ name: name.value, kind: kind.value, description: description.value, bots: chosen, routines: routines.checked });
-        const base = name.value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'time';
-        const link = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' })), download: `${base}.kodeteam.json` });
+        const out = await teamsApi.save({ name: name.value, kind: kind.value, description: description.value, bots: chosen, routines: routines.checked, sure });
+        if (out.places?.length || !out.file) {
+          // Nothing was saved: the owner fixes the text, or says it is not a credential.
+          notice.replaceChildren(
+            h('p.field-error', t('Parece haver uma senha, uma chave ou outra credencial nestes lugares. Quem receber o arquivo vai poder ler. Corrija o texto e exporte de novo, ou salve assim mesmo se não for uma credencial.')),
+            h('ul', ...(out.places ?? []).map((place) => h('li', place))),
+            h('button', { type: 'button', onclick: () => void attempt(true) }, t('Não é credencial: salvar assim mesmo')),
+          );
+          notice.hidden = false;
+          save.disabled = false;
+          return;
+        }
+        const link = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(out.file, null, 2)], { type: 'application/json' })), download: teamFileName(name.value) });
         document.body.append(link);
         link.click();
         link.remove();
         setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
         toast(t('Arquivo do time salvo na sua pasta de downloads. As instruções e as rotinas vão no arquivo: confira se não há nada particular nelas antes de compartilhar.'));
-        close();
+        const notes = leftNotes(out.left);
+        if (!notes.length) return close();
+        // The file was saved without something: the owner reads what before sharing it.
+        notice.replaceChildren(h('p.tip', h('strong', t('O arquivo foi salvo, mas não leva tudo: ')), notes.join(' ')));
+        notice.hidden = false;
+        save.disabled = false;
       } catch (e) {
         fail(errorText(e));
         save.disabled = false;
       }
     };
+    save.onclick = () => void attempt(false);
     show(
       h('div.sheet-head', h('span.cat-icon', '📤'), h('div', h('h2', t('Exportar um time')), h('p.muted', t('Salva vários bots em um só arquivo, para você mandar a outra pessoa ou propor para a galeria do KodeBots.')))),
       h('p', t('Vão as instruções, os ajudantes, as provas e as rotinas, que chegam desligadas para quem receber. Não vão a memória, as conversas, as permissões, as conexões nem as credenciais.')),
@@ -301,6 +322,7 @@ export function openTeams(ctx: Ctx) {
       ),
       h('label.check-line', routines, h('span', h('strong', t('Incluir as rotinas destes bots.')), ' ', t('Vão o nome, a tarefa, o dia e a hora. Quem receber decide se liga.'))),
       error,
+      notice,
       h('div.row.end', h('button', { type: 'button', onclick: () => void gallery() }, t('← Voltar')), save),
     );
     name.focus();

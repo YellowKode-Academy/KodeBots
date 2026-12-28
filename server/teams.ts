@@ -12,6 +12,7 @@ import { existsSync, promises as fs } from 'node:fs';
 import path from 'node:path';
 import { foldName, nameLine, oneLine, shown, type Hidden } from '../shared/clean';
 import type { Locale } from '../shared/i18n';
+import { findSecrets } from '../shared/leaks.mjs';
 import { t } from './i18n';
 import { MAX_ROUTINES, shapeRoutine, type Every, type Routine } from './routines';
 
@@ -190,6 +191,36 @@ const botEntry = (part: BotPart) => ({
   connections: [...part.connections],
 });
 
+/** A label inside a sentence about a credential: a name that itself looks like one is not repeated. */
+const label = (name: string, short: (text: string) => boolean) => (findSecrets(name, { prose: true }).length || short(name) ? '•••' : name);
+
+/**
+ * Where in a bot file a credential seems to be, in the owner's words: the bot and the part of it,
+ * never the value. The rules are the ones that keep credentials out of what git publishes, plus
+ * what a person types ("senha: flor2024"), plus `short`, the stored credentials too short to mask.
+ */
+export function botPlaces(file: ReturnType<typeof botEntry>, short: (text: string) => boolean): string[] {
+  const bot = label(file.bot.name, short);
+  const hit = (text: string) => findSecrets(text, { prose: true }).length > 0 || short(text);
+  const out: string[] = [];
+  if (hit(`${file.bot.name}\n${file.bot.role}`)) out.push(t('{bot}: no nome ou na função', { bot }));
+  const lines = [...new Set([...findSecrets(file.soul, { prose: true }).map((f) => f.line), ...file.soul.split('\n').flatMap((line, i) => (short(line) ? [i + 1] : []))])].sort((a, b) => a - b);
+  if (lines.length) out.push(t('{bot}: nas instruções, linha {lines}', { bot, lines: lines.slice(0, 8).join(', ') }));
+  for (const hp of file.bot.helpers) if (hit(`${hp.name}\n${hp.description}\n${hp.prompt}`)) out.push(t('{bot}: no ajudante {helper}', { bot, helper: label(hp.name, short) }));
+  if (file.proofs.some((p) => hit(`${p.ask}\n${p.expect}`))) out.push(t('{bot}: nas provas', { bot }));
+  return out;
+}
+
+/** The same for a whole team file: its own texts, each bot and each routine. */
+function teamPlaces(file: ReturnType<typeof teamFile>, short: (text: string) => boolean): string[] {
+  const hit = (text: string) => findSecrets(text, { prose: true }).length > 0 || short(text);
+  const out: string[] = [];
+  if (hit(`${file.team.name}\n${file.team.kind}\n${file.team.description}`)) out.push(t('no nome ou na descrição do time'));
+  for (const bot of file.bots) out.push(...botPlaces(bot, short));
+  for (const r of file.routines) if (hit(`${r.name}\n${r.task}`)) out.push(t('na rotina "{name}", de {bot}', { name: label(r.name, short), bot: label(r.bot, short) }));
+  return out.slice(0, 30);
+}
+
 /** The team as a file. What it writes is all a team file may hold. */
 export function teamFile(team: Team) {
   return {
@@ -241,7 +272,7 @@ export interface TeamHost {
   locale(): Promise<Locale>;
   /** The reader of single bot files. */
   readBot(file: Record<string, unknown>): BotPart | null;
-  /** The file `GET bots/:id/export` gives for this bot, or null when the bot does not exist. */
+  /** The file `GET bots/:id/export` gives for this bot, before stored credentials are masked, or null when the bot does not exist. */
   botFile(id: string): Promise<Record<string, unknown> | null>;
   /** Creates one bot from what a bot file said, under an id nobody has. `taken` are the ids in use. */
   join(part: BotPart, taken: string[]): Promise<{ id: string; name: string; role: string }>;
@@ -258,6 +289,8 @@ export interface TeamHost {
   diary(line: string): Promise<void>;
   /** Hides a stored credential that someone typed into a text. */
   scrub<T>(value: T): T;
+  /** True when the text holds a stored credential that is too short to be hidden without spoiling ordinary words. */
+  shortSecret(text: string): boolean;
 }
 
 export interface TeamAnswer {
@@ -393,6 +426,8 @@ export function teamDesk(host: TeamHost) {
     if (!chosen.length) return refuse(400, t('Escolha pelo menos um bot para o time.'));
     if (chosen.length > TEAM_MAX.bots) return refuse(400, t('Um time tem no máximo {n} bots. Desmarque alguns e tente de novo.', { n: TEAM_MAX.bots }));
     const parts: BotPart[] = [];
+    /** The instructions of each bot before any cut, to say when one was cut. */
+    const souls: unknown[] = [];
     const taken = new Set<string>();
     /** Bot id -> the name it has in the file. */
     const nameOf = new Map<string, string>();
@@ -400,19 +435,38 @@ export function teamDesk(host: TeamHost) {
       const file = await host.botFile(id);
       const part = file ? host.readBot(file) : null;
       if (!part) return refuse(404, t('bot não encontrado'));
+      souls.push(file?.soul);
       const final = freeName(part.name, taken);
       taken.add(foldName(final));
       nameOf.set(id, final);
       parts.push({ ...part, name: final });
     }
     // Only when and what: whether a routine is on, its project and how its last run went stay here.
-    const routines = body.routines === false ? [] : (await host.routines()).filter((r) => nameOf.has(r.bot)).slice(0, TEAM_MAX.routines).map((r) => ({ name: r.name, bot: nameOf.get(r.bot)!, task: r.task.slice(0, 4000), every: r.every, time: r.time, weekday: r.weekday, monthDay: r.monthDay }));
+    const mine = body.routines === false ? [] : (await host.routines()).filter((r) => nameOf.has(r.bot));
+    const routines = mine.slice(0, TEAM_MAX.routines).map((r) => ({ name: r.name, bot: nameOf.get(r.bot)!, task: r.task, every: r.every, time: r.time, weekday: r.weekday, monthDay: r.monthDay }));
     const draft = teamFile({ name, kind: oneLine(body.kind, 80), icon: oneLine(body.icon, 8) || '👥', description: oneLine(body.description, 600), boss: nameOf.get(await host.boss()) ?? '', bots: parts, routines, hidden: 0 });
     // What leaves is what the reader of team files accepts, so a file made here always comes back in.
     const read = readTeam(draft, host.readBot);
     if ('problem' in read) return refuse(400, problemText(read.problem));
     // A credential someone typed into instructions or into a routine does not leave in the file.
-    return { status: 200, body: host.scrub(teamFile(read.team)) };
+    const before = teamFile(read.team);
+    const file = host.scrub(before);
+    // What the masking above cannot know is shown to the owner before the file exists: they fix it, or say it is not a credential.
+    const places = teamPlaces(file, host.shortSecret);
+    if (places.length && body.sure !== true) return { status: 200, body: { places } };
+    // Nothing is left out or cut without a word.
+    const size = (text: unknown) => [...shown(text, 10_000_000)].length;
+    const left = {
+      /** Routines of these bots that are not in the file. */
+      routines: mine.length - file.routines.length,
+      /** Routines whose task lost its end. */
+      tasksCut: routines.filter((r) => size(r.task) > 4000).map((r) => r.name),
+      /** Bots whose instructions lost their end. */
+      soulsCut: parts.filter((_, i) => size(souls[i]) > 60_000).map((p) => p.name),
+      /** A stored credential was found in a text and replaced by •••. */
+      masked: JSON.stringify(file) !== JSON.stringify(before),
+    };
+    return { status: 200, body: { file, left: host.scrub(left) } };
   }
 
   return {

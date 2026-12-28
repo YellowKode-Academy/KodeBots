@@ -20,7 +20,11 @@ const botIds = async () => (await state()).bots.map((b) => b.id);
 const routines = async () => (await app.call('GET', 'routines')).json;
 const install = (body) => app.call('POST', 'team-import', body);
 const check = (file) => app.call('POST', 'team-check', { file });
-const save = (body) => app.call('POST', 'team-export', body);
+/** The file a team is saved as. What the answer says besides the file is kept in `whole`. */
+const save = async (body) => {
+  const res = await app.call('POST', 'team-export', body);
+  return res.status === 200 && res.json?.file ? { ...res, json: res.json.file, whole: res.json } : res;
+};
 const botFile = (name, over = {}) => ({ kodebots: 'bot', version: 1, bot: { name, role: 'Helper', color: '#2ec4b6', shape: 'blob', model: '', helpers: [] }, soul: `# ${name}\n\nDo the work of ${name}.\n`, proofs: [], connections: [], ...over });
 const teamOf = (over = {}) => ({
   kodebots: 'team',

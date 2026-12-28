@@ -69,3 +69,29 @@ export function renameNote(bots: { name: string; was: string }[]): string {
     list: list.map((b) => `${b.was} → ${b.name}`).join(', '),
   });
 }
+
+/** What an exported team file left out or cut, as the server tells it. */
+export interface Left {
+  routines: number;
+  tasksCut: string[];
+  soulsCut: string[];
+  masked: boolean;
+}
+
+/** One sentence for each thing the file left out or cut. Empty when the file holds everything. */
+export function leftNotes(left: Left | undefined, max = 12): string[] {
+  if (!left) return [];
+  const out: string[] = [];
+  if (left.routines === 1) out.push(t('Uma rotina destes bots ficou de fora do arquivo, que leva no máximo {max}.', { max }));
+  else if (left.routines > 1) out.push(t('{n} rotinas destes bots ficaram de fora do arquivo, que leva no máximo {max}.', { n: left.routines, max }));
+  if (left.tasksCut.length) out.push(t('A tarefa destas rotinas é longa demais para o arquivo e foi cortada no fim: {list}', { list: left.tasksCut.join(', ') }));
+  if (left.soulsCut.length) out.push(t('As instruções destes bots são longas demais para o arquivo e foram cortadas no fim: {list}', { list: left.soulsCut.join(', ') }));
+  if (left.masked) out.push(t('Uma credencial guardada nas suas conexões aparecia em um texto e foi trocada por ••• no arquivo.'));
+  return out;
+}
+
+/** The name of the file a team is saved as. */
+export function teamFileName(name: string): string {
+  const base = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'time';
+  return `${base}.kodeteam.json`;
+}

@@ -24,7 +24,7 @@ import { asData, blockBody, cmdLine, dataRule, gate, realInside, runtimeLast, Un
 import { bm25, collect, newer, overlap, recallAtK, routeModel } from './smart';
 import { dueSlot, MAX_ROUTINES, nextSlot, rescheduled, shapeRoutine, storedRoutine, type Routine, type RoutineLast } from './routines';
 import type { Hidden } from '../shared/clean';
-import { foldName, galleryDir, nameLine, oneLine, plain, shown, teamDesk, type BotPart } from './teams';
+import { botPlaces, foldName, galleryDir, nameLine, oneLine, plain, shown, teamDesk, type BotPart } from './teams';
 import { buildSettings, BUILTIN_TOOLS, FLAG_KEYS, HOOK_EVENTS, ownFilesDeny, RECIPES, rulePath, type CustomHook, type McpPerm } from '../shared/build';
 
 const HOME = process.env.KODEBOTS_HOME || path.join(os.homedir(), '.kodebots');
@@ -835,6 +835,19 @@ const writeIn = (settings: Settings) => `\n\n${t('Idioma: escreva em {lang} todo
 
 /** Values of the stored credentials, so they can be hidden wherever a bot happens to print one. */
 let secretValues: string[] = [];
+/**
+ * Stored credentials too short to hide by themselves: replacing every "abc12" is fine, replacing
+ * every "casa" would spoil ordinary text. A file that leaves the company only points at them.
+ */
+let shortSecrets: string[] = [];
+function holdsShortSecret(text: string): boolean {
+  const edge = (c: string | undefined) => !c || !/[\p{L}\p{N}]/u.test(c);
+  for (const secret of shortSecrets) {
+    // As a word of its own, found by position: a credential is never turned into a pattern.
+    for (let at = text.indexOf(secret); at >= 0; at = text.indexOf(secret, at + 1)) if (edge(text[at - 1]) && edge(text[at + secret.length])) return true;
+  }
+  return false;
+}
 
 async function loadMcps(): Promise<McpRec[]> {
   const list = await readJson<(Partial<McpRec> & { secretKeys?: string[] })[]>(MCPS_FILE, []);
@@ -852,7 +865,9 @@ async function loadMcps(): Promise<McpRec[]> {
   }
   // "Bearer abc" is stored whole, but a bot may print only "abc": the part after the scheme is what is hidden.
   const bare = (v: string) => /^(?:Bearer|Basic|Token|Bot|ApiKey|Key)\s+(\S.*)$/i.exec(v)?.[1] ?? v;
-  secretValues = [...new Set(out.flatMap((m) => Object.values(m.secrets)).map(bare).filter((v) => v.length >= 6))].sort((a, b) => b.length - a.length);
+  const values = [...new Set(out.flatMap((m) => Object.values(m.secrets)).map(bare))];
+  secretValues = values.filter((v) => v.length >= 6).sort((a, b) => b.length - a.length);
+  shortSecrets = values.filter((v) => v.length >= 3 && v.length < 6);
   return out;
 }
 
@@ -1788,7 +1803,7 @@ async function serveFile(res: ServerResponse, root: string, rel: string) {
  * A bot as a file to hand to someone else: what it is and how it works. What belongs to this
  * company stays here: memory, conversations, permissions, connections and credentials.
  */
-async function botAsFile(id: string): Promise<Record<string, unknown> | null> {
+async function botAsFile(id: string, masked = true): Promise<Record<string, unknown> | null> {
   const bot = await loadBot(id);
   if (!bot) return null;
   const mcps = await loadMcps();
@@ -1802,8 +1817,9 @@ async function botAsFile(id: string): Promise<Record<string, unknown> | null> {
     // Only the names, so the next owner knows what to connect. No address and no credential.
     connections: bot.mcps.map((m) => mcps.find((x) => x.id === m)?.label ?? '').filter(Boolean),
   };
-  // A credential someone typed into the instructions does not leave in the file.
-  return scrubDeep(file);
+  // A credential someone typed into the instructions does not leave in the file. A team masks its
+  // whole file at the end instead, so it can tell the owner that something was masked.
+  return masked ? scrubDeep(file) : file;
 }
 
 /**
@@ -1935,7 +1951,7 @@ const teams = teamDesk({
   gallery: galleryDir(SERVER_DIR),
   locale: async () => (await loadSettings()).locale,
   readBot: readBotFile,
-  botFile: botAsFile,
+  botFile: (id) => botAsFile(id, false),
   join: joinBot,
   remove: async (id, line) => {
     const bot = await loadBot(id);
@@ -1957,6 +1973,7 @@ const teams = teamDesk({
   saveRoutines,
   diary,
   scrub: scrubDeep,
+  shortSecret: holdsShortSecret,
 });
 
 // ---------- HTTP ----------
@@ -2406,6 +2423,11 @@ async function answer(req: IncomingMessage, res: ServerResponse, url: URL, parts
     case 'GET bots/:id/export': {
       const file = await botAsFile(id);
       if (!file) return send(res, 404, { error: t('bot não encontrado') });
+      // Asked before saving: where a credential seems to be in this bot, never the value.
+      if (url.searchParams.get('places') === '1') {
+        const part = readBotFile(file);
+        return send(res, 200, { places: part ? botPlaces({ kodebots: 'bot', version: 1, bot: { name: part.name, role: part.role, color: part.color, shape: part.shape, helpers: part.helpers }, soul: String(file.soul ?? ''), proofs: part.proofs, connections: part.connections }, holdsShortSecret) : [] });
+      }
       return send(res, 200, file);
     }
 

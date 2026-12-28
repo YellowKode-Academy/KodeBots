@@ -483,6 +483,8 @@ export const api = {
   updateBot: (bot: BotRec) => call<BotRec>('PUT', `bots/${bot.id}`, bot),
   deleteBot: (id: string) => call<{ ok: boolean }>('DELETE', `bots/${id}`),
   exportBot: (id: string) => call<BotFile>('GET', `bots/${id}/export`),
+  /** Where a credential seems to be in the file this bot would be saved as. */
+  exportBotPlaces: (id: string) => call<{ places: string[] }>('GET', `bots/${id}/export?places=1`),
   importBot: (file: unknown) => call<BotRec & { hidden?: number }>('POST', 'bot-import', { file }),
   files: (id: string) => call<BotFile[]>('GET', `bots/${id}/files`),
   fileUrl: (kind: 'bots' | 'projects', id: string, path: string) => `/api/${kind}/${id}/file?path=${encodeURIComponent(path)}`,
