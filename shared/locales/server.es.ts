@@ -314,7 +314,6 @@ const dict: Dict = {
   "Este arquivo não é um time do KodeBots. Escolha um arquivo exportado em Bots → Times prontos.": "Este archivo no es un equipo de KodeBots. Elige un archivo exportado en Bots → Equipos listos.",
   "Esse time não está mais na galeria.": "Ese equipo ya no está en la galería.",
   "Com este time a empresa passaria de {n} bots, que é o máximo. Exclua os bots que você não usa e tente de novo.": "Con este equipo la empresa pasaría de {n} bots, que es el máximo. Elimina los bots que no usas e inténtalo de nuevo.",
-  "a instalação do time \"{name}\" parou no meio. Bots que chegaram a ser criados: {bots}": "la instalación del equipo \"{name}\" se detuvo a la mitad. Bots que llegaron a crearse: {bots}",
   "**dono** instalou o time pronto \"{name}\". Bots criados, sem conexões e com a autonomia padrão: {bots}. Rotinas criadas, todas desligadas: {n}": "**dueño** instaló el equipo listo \"{name}\". Bots creados, sin conexiones y con la autonomía predeterminada: {bots}. Rutinas creadas, todas apagadas: {n}",
   "**dono** importou o time \"{name}\" de um arquivo. Bots criados, sem conexões e com a autonomia padrão: {bots}. Rotinas criadas, todas desligadas: {n}": "**dueño** importó el equipo \"{name}\" desde un archivo. Bots creados, sin conexiones y con la autonomía predeterminada: {bots}. Rutinas creadas, todas apagadas: {n}",
   "**dono** escolheu {bot}, do time \"{name}\", para coordenar a empresa": "**dueño** eligió a {bot}, del equipo \"{name}\", para coordinar la empresa",
@@ -322,6 +321,10 @@ const dict: Dict = {
   "Escolha pelo menos um bot para o time.": "Elige al menos un bot para el equipo.",
   "Um time tem no máximo {n} bots. Desmarque alguns e tente de novo.": "Un equipo tiene como máximo {n} bots. Desmarca algunos e inténtalo de nuevo.",
   "As rotinas de {name} foram desligadas, porque o bot foi excluído: {list}": "Las rutinas de {name} se apagaron, porque el bot fue eliminado: {list}",
+  "a instalação do time \"{name}\" não terminou e foi desfeita: o bot {bot} foi para a lixeira (trash/{file})": "la instalación del equipo \"{name}\" no terminó y se deshizo: el bot {bot} fue a la papelera (trash/{file})",
+  "a instalação do time \"{name}\" não terminou e nada dele ficou na empresa": "la instalación del equipo \"{name}\" no terminó y nada de él quedó en la empresa",
+  "O time não pôde ser instalado agora, e o que chegou a ser criado foi desfeito: os bots dele foram para a lixeira e nenhuma rotina ficou. Feche os programas que estejam usando a pasta de dados e tente de novo.": "El equipo no se pudo instalar ahora, y lo que se había creado se deshizo: sus bots fueron a la papelera y no quedó ninguna rutina. Cierra los programas que estén usando la carpeta de datos e inténtalo de nuevo.",
+  "o bot {name} não pôde ser criado por inteiro, e o que chegou a ser gravado dele foi para a lixeira (trash/{file})": "el bot {name} no se pudo crear entero, y lo que se había guardado de él fue a la papelera (trash/{file})",
 };
 
 export default dict;

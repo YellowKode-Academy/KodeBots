@@ -314,7 +314,6 @@ const dict: Dict = {
   "Este arquivo não é um time do KodeBots. Escolha um arquivo exportado em Bots → Times prontos.": "This file is not a KodeBots team. Choose a file exported in Bots → Ready teams.",
   "Esse time não está mais na galeria.": "This team is no longer in the gallery.",
   "Com este time a empresa passaria de {n} bots, que é o máximo. Exclua os bots que você não usa e tente de novo.": "This team would take the company past {n} bots, which is the most allowed. Delete the bots that are not in use and try again.",
-  "a instalação do time \"{name}\" parou no meio. Bots que chegaram a ser criados: {bots}": "installing the team \"{name}\" stopped halfway. Bots that were created before it stopped: {bots}",
   "**dono** instalou o time pronto \"{name}\". Bots criados, sem conexões e com a autonomia padrão: {bots}. Rotinas criadas, todas desligadas: {n}": "**owner** installed the ready team \"{name}\". Bots created, with no connections and the default autonomy: {bots}. Routines created, all turned off: {n}",
   "**dono** importou o time \"{name}\" de um arquivo. Bots criados, sem conexões e com a autonomia padrão: {bots}. Rotinas criadas, todas desligadas: {n}": "**owner** imported the team \"{name}\" from a file. Bots created, with no connections and the default autonomy: {bots}. Routines created, all turned off: {n}",
   "**dono** escolheu {bot}, do time \"{name}\", para coordenar a empresa": "**owner** chose {bot}, of the team \"{name}\", to coordinate the company",
@@ -322,6 +321,10 @@ const dict: Dict = {
   "Escolha pelo menos um bot para o time.": "Choose at least one bot for the team.",
   "Um time tem no máximo {n} bots. Desmarque alguns e tente de novo.": "A team has at most {n} bots. Untick some and try again.",
   "As rotinas de {name} foram desligadas, porque o bot foi excluído: {list}": "The routines of {name} were turned off, because the bot was deleted: {list}",
+  "a instalação do time \"{name}\" não terminou e foi desfeita: o bot {bot} foi para a lixeira (trash/{file})": "the installation of the team \"{name}\" did not finish and was undone: the bot {bot} went to the trash (trash/{file})",
+  "a instalação do time \"{name}\" não terminou e nada dele ficou na empresa": "the installation of the team \"{name}\" did not finish and nothing of it stayed in the company",
+  "O time não pôde ser instalado agora, e o que chegou a ser criado foi desfeito: os bots dele foram para a lixeira e nenhuma rotina ficou. Feche os programas que estejam usando a pasta de dados e tente de novo.": "The team could not be installed now, and what had been created was undone: its bots went to the trash and no routine stayed. Close the programs that are using the data folder and try again.",
+  "o bot {name} não pôde ser criado por inteiro, e o que chegou a ser gravado dele foi para a lixeira (trash/{file})": "the bot {name} could not be created whole, and what had been written of it went to the trash (trash/{file})",
 };
 
 export default dict;

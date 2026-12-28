@@ -235,6 +235,8 @@ export interface TeamHost {
   botFile(id: string): Promise<Record<string, unknown> | null>;
   /** Creates one bot from what a bot file said, under an id nobody has. `taken` are the ids in use. */
   join(part: BotPart, taken: string[]): Promise<{ id: string; name: string; role: string }>;
+  /** Takes back a bot that was just created: it goes to the trash like any excluded bot. `line` writes the diary entry from its name there. */
+  remove(id: string, line: (kept: string) => string): Promise<void>;
   bots(): Promise<{ id: string; name: string }[]>;
   /** Id of the bot that coordinates the company today, or ''. */
   boss(): Promise<string>;
@@ -252,6 +254,9 @@ export interface TeamAnswer {
 }
 
 const refuse = (status: number, error: string): TeamAnswer => ({ status, body: { error } });
+
+/** A name inside a line of the diary: what could close the quotes, or draw bold or code there, is left out. */
+export const plain = (name: string) => name.replace(/["“”„«»*`[\]<>|\\]/g, '').replace(/\s+/g, ' ').trim() || '?';
 
 function problemText(problem: TeamProblem): string {
   if (problem === 'version') return t('Este time foi exportado por uma versão mais nova do KodeBots. Atualize o KodeBots e tente de novo.');
@@ -311,45 +316,58 @@ export function teamDesk(host: TeamHost) {
     if (existing.length + team.bots.length > COMPANY_MAX_BOTS) return refuse(400, t('Com este time a empresa passaria de {n} bots, que é o máximo. Exclua os bots que você não usa e tente de novo.', { n: COMPANY_MAX_BOTS }));
     const plan = settle(team, existing.map((b) => b.name));
 
-    // Every bot enters by the door of a single bot file: no connection, the default autonomy, an id of its own.
+    // A team comes whole or does not come: when anything fails in the middle, what was created is taken back.
     const ids = existing.map((b) => b.id);
     const made: { id: string; name: string; role: string }[] = [];
+    const idOf = (name: string) => made[plan.bots.findIndex((b) => b.name === name)]?.id ?? '';
+    const fresh: Routine[] = [];
+    const bossBefore = await host.boss();
+    let boss = '';
+    let routinesSaved = false;
     try {
+      // Every bot enters by the door of a single bot file: no connection, the default autonomy, an id of its own.
       for (const { was: _was, ...part } of plan.bots) {
         const bot = await host.join(part, ids);
         ids.push(bot.id);
         made.push(bot);
       }
-    } catch (err) {
-      // The disk refused in the middle: what was already created stays, and the log says which bots those are.
-      if (made.length) await host.diary(t('a instalação do time "{name}" parou no meio. Bots que chegaram a ser criados: {bots}', { name: team.name, bots: made.map((b) => b.name).join(', ') }));
-      throw err;
-    }
-    const idOf = (name: string) => made[plan.bots.findIndex((b) => b.name === name)]?.id ?? '';
 
-    // The routines arrive turned off, whatever the file says: nothing runs or spends until the owner turns one on.
-    const list = await host.routines();
-    const room = Math.max(0, MAX_ROUTINES - list.length);
-    const now = Date.now();
-    const fresh: Routine[] = [];
-    for (const r of plan.routines.slice(0, room)) {
-      const bot = idOf(r.bot);
-      if (bot) fresh.push({ id: 'ro' + randomUUID().slice(0, 10), name: r.name, bot, task: r.task, project: '', every: r.every, time: r.time, weekday: r.weekday, monthDay: r.monthDay, on: false, catchUp: true, since: now, claimed: 0, last: null });
-    }
-    if (fresh.length) await host.saveRoutines([...list, ...fresh]);
+      // The routines arrive turned off, whatever the file says: nothing runs or spends until the owner turns one on.
+      const list = await host.routines();
+      const room = Math.max(0, MAX_ROUTINES - list.length);
+      const now = Date.now();
+      for (const r of plan.routines.slice(0, room)) {
+        const bot = idOf(r.bot);
+        if (bot) fresh.push({ id: 'ro' + randomUUID().slice(0, 10), name: r.name, bot, task: r.task, project: '', every: r.every, time: r.time, weekday: r.weekday, monthDay: r.monthDay, on: false, catchUp: true, since: now, claimed: 0, last: null });
+      }
 
-    const names = made.map((b) => b.name).join(', ');
-    await host.diary(
-      fromApp
-        ? t('**dono** instalou o time pronto "{name}". Bots criados, sem conexões e com a autonomia padrão: {bots}. Rotinas criadas, todas desligadas: {n}', { name: team.name, bots: names, n: fresh.length })
-        : t('**dono** importou o time "{name}" de um arquivo. Bots criados, sem conexões e com a autonomia padrão: {bots}. Rotinas criadas, todas desligadas: {n}', { name: team.name, bots: names, n: fresh.length }),
-    );
-    // Who coordinates the company is the owner's choice on the screen, never something the file decides.
-    let boss = '';
-    if (body.boss === true && idOf(plan.boss)) {
-      boss = idOf(plan.boss);
-      await host.setBoss(boss);
-      await host.diary(t('**dono** escolheu {bot}, do time "{name}", para coordenar a empresa', { bot: plan.boss, name: team.name }));
+      // The diary is told before the routines are written: bots never exist without the line that says where they came from.
+      const names = made.map((b) => plain(b.name)).join(', ');
+      await host.diary(
+        fromApp
+          ? t('**dono** instalou o time pronto "{name}". Bots criados, sem conexões e com a autonomia padrão: {bots}. Rotinas criadas, todas desligadas: {n}', { name: plain(team.name), bots: names, n: fresh.length })
+          : t('**dono** importou o time "{name}" de um arquivo. Bots criados, sem conexões e com a autonomia padrão: {bots}. Rotinas criadas, todas desligadas: {n}', { name: plain(team.name), bots: names, n: fresh.length }),
+      );
+      if (fresh.length) {
+        routinesSaved = true;
+        await host.saveRoutines([...list, ...fresh]);
+      }
+      // Who coordinates the company is the owner's choice on the screen, never something the file decides.
+      if (body.boss === true && idOf(plan.boss)) {
+        boss = idOf(plan.boss);
+        await host.setBoss(boss);
+        await host.diary(t('**dono** escolheu {bot}, do time "{name}", para coordenar a empresa', { bot: plain(plan.boss), name: plain(team.name) }));
+      }
+    } catch {
+      // Each step of the way back is tried on its own: one that fails does not stop the others.
+      const quiet = (step: () => Promise<unknown>) => step().catch(() => undefined);
+      if (boss) await quiet(() => host.setBoss(bossBefore));
+      if (routinesSaved) await quiet(async () => host.saveRoutines((await host.routines()).filter((r) => !fresh.some((f) => f.id === r.id))));
+      for (const bot of [...made].reverse()) {
+        await quiet(() => host.remove(bot.id, (kept) => t('a instalação do time "{name}" não terminou e foi desfeita: o bot {bot} foi para a lixeira (trash/{file})', { name: plain(team.name), bot: plain(bot.name), file: kept })));
+      }
+      if (!made.length) await quiet(() => host.diary(t('a instalação do time "{name}" não terminou e nada dele ficou na empresa', { name: plain(team.name) })));
+      return refuse(500, t('O time não pôde ser instalado agora, e o que chegou a ser criado foi desfeito: os bots dele foram para a lixeira e nenhuma rotina ficou. Feche os programas que estejam usando a pasta de dados e tente de novo.'));
     }
     return { status: 200, body: { name: team.name, bots: made, routines: fresh.length, routinesLeft: plan.routines.length - fresh.length, boss, connections: [...new Set(plan.bots.flatMap((b) => b.connections))] } };
   }

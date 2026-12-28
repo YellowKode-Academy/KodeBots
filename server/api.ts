@@ -24,7 +24,7 @@ import { asData, blockBody, cmdLine, dataRule, gate, realInside, runtimeLast, Un
 import { bm25, collect, newer, overlap, recallAtK, routeModel } from './smart';
 import { dueSlot, MAX_ROUTINES, nextSlot, rescheduled, shapeRoutine, storedRoutine, type Routine, type RoutineLast } from './routines';
 import type { Hidden } from '../shared/clean';
-import { galleryDir, nameLine, oneLine, shown, teamDesk, type BotPart } from './teams';
+import { galleryDir, nameLine, oneLine, plain, shown, teamDesk, type BotPart } from './teams';
 import { buildSettings, BUILTIN_TOOLS, FLAG_KEYS, HOOK_EVENTS, ownFilesDeny, RECIPES, rulePath, type CustomHook, type McpPerm } from '../shared/build';
 
 const HOME = process.env.KODEBOTS_HOME || path.join(os.homedir(), '.kodebots');
@@ -1881,6 +1881,8 @@ async function freeBotId(name: string, taken: string[]): Promise<string> {
 async function excludeBot(bot: BotRec, line: (kept: string) => string): Promise<string> {
   const id = bot.id;
   const kept = await inTurn(`bot:${id}`, async () => {
+    // A bot that was only half created may have no folder yet: its other pieces still need one to travel in.
+    await fs.mkdir(botDir(id), { recursive: true });
     const name = await toTrash(botDir(id), id, { kind: 'bot', label: bot.name });
     // The record goes along, so the trash holds the whole bot.
     await fs.rename(botFile(id), path.join(TRASH, name, 'bot.json')).catch(() => undefined);
@@ -1910,10 +1912,16 @@ async function excludeBot(bot: BotRec, line: (kept: string) => string): Promise<
 async function joinBot(part: BotPart, taken: string[]): Promise<BotRec> {
   const newId = await freeBotId(part.name, taken);
   const bot = cleanBot({ name: part.name, role: part.role, color: part.color, shape: part.shape, helpers: part.helpers }, newId, []);
-  await saveBot(bot, part.soul || soulTemplate(getLocale(), bot.name, bot.role, t('Descreva aqui o que este bot faz.')));
-  if (part.proofs.length) {
-    await fs.mkdir(path.dirname(goldenFile(newId)), { recursive: true });
-    await writeJson(goldenFile(newId), { cases: part.proofs.map((c) => ({ id: 'c' + randomUUID().slice(0, 8), ask: c.ask, expect: c.expect })), runs: [] });
+  try {
+    await saveBot(bot, part.soul || soulTemplate(getLocale(), bot.name, bot.role, t('Descreva aqui o que este bot faz.')));
+    if (part.proofs.length) {
+      await fs.mkdir(path.dirname(goldenFile(newId)), { recursive: true });
+      await writeJson(goldenFile(newId), { cases: part.proofs.map((c) => ({ id: 'c' + randomUUID().slice(0, 8), ask: c.ask, expect: c.expect })), runs: [] });
+    }
+  } catch (err) {
+    // Half a bot is not left in the company: what was written goes to the trash, and the diary says so.
+    await excludeBot(bot, (kept) => t('o bot {name} não pôde ser criado por inteiro, e o que chegou a ser gravado dele foi para a lixeira (trash/{file})', { name: bot.name, file: kept })).catch(() => undefined);
+    throw err;
   }
   return bot;
 }
@@ -1925,6 +1933,10 @@ const teams = teamDesk({
   readBot: readBotFile,
   botFile: botAsFile,
   join: joinBot,
+  remove: async (id, line) => {
+    const bot = await loadBot(id);
+    if (bot) await excludeBot(bot, line);
+  },
   bots: listBots,
   boss: async () => (await loadSettings()).orchestrator,
   setBoss: async (id) => writeJson(path.join(HOME, 'settings.json'), { ...(await loadSettings()), orchestrator: id }),
@@ -2391,7 +2403,7 @@ async function answer(req: IncomingMessage, res: ServerResponse, url: URL, parts
       if (!part) return send(res, 400, { error: t('Este arquivo não é um bot do KodeBots. Escolha um arquivo exportado pela tela de um bot.') });
       if (Number(raw.version) > 1) return send(res, 400, { error: t('Este bot foi exportado por uma versão mais nova do KodeBots. Atualize o KodeBots e tente de novo.') });
       const bot = await joinBot(part, (await listBots()).map((b) => b.id));
-      await diary(t('**dono** importou o bot {name} de um arquivo', { name: bot.name }));
+      await diary(t('**dono** importou o bot {name} de um arquivo', { name: plain(bot.name) }));
       // The screen says so when the file had text nobody could see.
       return send(res, 200, { ...bot, hidden: part.hidden });
     }

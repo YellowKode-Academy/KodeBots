@@ -167,6 +167,8 @@ export function openTeams(ctx: Ctx) {
         done(made);
       } catch (e) {
         toast(errorText(e), 'error');
+        // What the server undid, or could not undo, is on the screen behind this one right away.
+        await ctx.reload().catch(() => undefined);
         install.disabled = false;
       }
     };
