@@ -4,6 +4,7 @@ import { HELPER_PRESETS, MODE_INFO, MODELS } from './catalog';
 import { h, leave, toast } from './dom';
 import { localeTag, sourceOf, t } from './i18n';
 import { openTeams } from './pages-teams';
+import { hiddenNote, readable } from './teams-logic';
 import { proofsTab } from './proofs';
 
 export interface Ctx {
@@ -204,13 +205,15 @@ export function botsPage(ctx: Ctx): HTMLElement {
   const picker = h('input', { type: 'file', accept: '.json,application/json', hidden: true });
   const preview = (file: BotFile) => {
     const bot = file.bot;
+    // The text as it will be stored: what cannot be seen is taken out before the owner reads.
+    const clean = readable(file);
     const join = h('button.primary', { type: 'button' }, t('Importar este bot'));
     join.onclick = async () => {
       join.disabled = true;
       try {
         const made = await api.importBot(file);
         await ctx.reload();
-        toast(t('{name} entrou para a empresa', { name: made.name }));
+        toast(made.hidden ? `${t('{name} entrou para a empresa', { name: made.name })}. ${hiddenNote(made.hidden)}` : t('{name} entrou para a empresa', { name: made.name }));
         ctx.go('bot', made.id);
       } catch (e) {
         toast(errorText(e), 'error');
@@ -223,7 +226,8 @@ export function botsPage(ctx: Ctx): HTMLElement {
         h('h3', t('Importar o bot {name}?', { name: String(bot.name ?? '').slice(0, 30) })),
         h('p.muted', String(bot.role ?? '').slice(0, 50)),
         h('p', t('Leia as instruções antes de importar: é este texto que diz ao bot como agir. Ele entra sem nenhuma conexão e com a autonomia padrão da empresa; você libera o resto depois.')),
-        h('pre.preview', String(file.soul ?? '').slice(0, 60_000) || t('(sem instruções no arquivo)')),
+        clean.hidden ? h('p.tip', hiddenNote(clean.hidden)) : null,
+        h('pre.preview', clean.soul || t('(sem instruções no arquivo)')),
         Array.isArray(bot.helpers) && bot.helpers.length ? h('p.muted', t('Ajudantes que vêm junto: {list}', { list: bot.helpers.map((x) => String(x?.name ?? '')).join(', ').slice(0, 300) })) : null,
         Array.isArray(file.proofs) && file.proofs.length ? h('p.muted', t('Provas que vêm junto: {n}', { n: file.proofs.length })) : null,
         Array.isArray(file.connections) && file.connections.length ? h('p.muted', t('Onde ele foi criado, este bot usava estas conexões: {list}. Elas não vêm no arquivo.', { list: file.connections.map(String).join(', ').slice(0, 300) })) : null,

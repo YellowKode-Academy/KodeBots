@@ -23,7 +23,8 @@ import { cleanName, listNotes, notePath, readNote, writeNote } from './notes';
 import { asData, blockBody, cmdLine, dataRule, gate, realInside, runtimeLast, UnsafeArgument, visible } from './safe';
 import { bm25, collect, newer, overlap, recallAtK, routeModel } from './smart';
 import { dueSlot, MAX_ROUTINES, nextSlot, rescheduled, shapeRoutine, storedRoutine, type Routine, type RoutineLast } from './routines';
-import { galleryDir, oneLine, teamDesk, type BotPart } from './teams';
+import type { Hidden } from '../shared/clean';
+import { galleryDir, nameLine, oneLine, shown, teamDesk, type BotPart } from './teams';
 import { buildSettings, BUILTIN_TOOLS, FLAG_KEYS, HOOK_EVENTS, ownFilesDeny, RECIPES, rulePath, type CustomHook, type McpPerm } from '../shared/build';
 
 const HOME = process.env.KODEBOTS_HOME || path.join(os.homedir(), '.kodebots');
@@ -1806,10 +1807,14 @@ async function botAsFile(id: string): Promise<Record<string, unknown> | null> {
  */
 function readBotFile(raw: Record<string, unknown>): BotPart | null {
   const from = asRecord(raw.bot);
+  /** Characters nobody can see, taken out of every text: the owner reads exactly what is stored. */
+  const hidden: Hidden = { n: 0 };
   // The name and the role go on one line of the screen and of the log.
-  const name = oneLine(from.name, 30);
+  const name = nameLine(from.name, 30, hidden);
   if (raw.kodebots !== 'bot' || !name) return null;
-  const bot = cleanBot({ name, role: oneLine(from.role, 50), color: from.color, shape: from.shape, model: from.model, helpers: from.helpers }, '', []);
+  const helpers = (Array.isArray(from.helpers) ? from.helpers.slice(0, 8) : []).map(asRecord).map((hp) => ({ name: nameLine(hp.name, 30, hidden), description: oneLine(hp.description, 240, hidden), prompt: shown(hp.prompt, 6000, hidden) }));
+  const bot = cleanBot({ name, role: oneLine(from.role, 50, hidden), color: from.color, shape: from.shape, model: from.model, helpers }, '', []);
+  const soul = shown(raw.soul, 60_000, hidden);
   return {
     name: bot.name,
     role: bot.role,
@@ -1817,10 +1822,11 @@ function readBotFile(raw: Record<string, unknown>): BotPart | null {
     shape: bot.shape,
     model: bot.model,
     helpers: bot.helpers.map((hp) => ({ name: hp.name, description: hp.description, prompt: hp.prompt })),
-    soul: typeof raw.soul === 'string' && raw.soul.trim() ? raw.soul.slice(0, 60_000) : '',
-    proofs: (Array.isArray(raw.proofs) ? raw.proofs : []).map(asRecord).map((c) => ({ ask: str(c.ask, 2000), expect: str(c.expect, 600) })).filter((c) => c.ask).slice(0, 12),
+    soul: soul.trim() ? soul : '',
+    proofs: (Array.isArray(raw.proofs) ? raw.proofs.slice(0, 48) : []).map(asRecord).map((c) => ({ ask: shown(c.ask, 2000, hidden).trim(), expect: shown(c.expect, 600, hidden).trim() })).filter((c) => c.ask).slice(0, 12),
     // A name tells the owner what to look for in Connections. An address is not a name: it would be an invitation to type it in.
-    connections: (Array.isArray(raw.connections) ? raw.connections : []).map((c) => oneLine(c, 40)).filter((c) => c && !/:\/\/|^www\./i.test(c)).slice(0, 12),
+    connections: (Array.isArray(raw.connections) ? raw.connections.slice(0, 48) : []).map((c) => oneLine(c, 40, hidden)).filter((c) => c && !/:\/\/|^www\./i.test(c)).slice(0, 12),
+    hidden: hidden.n,
   };
 }
 
@@ -2320,7 +2326,8 @@ async function answer(req: IncomingMessage, res: ServerResponse, url: URL, parts
       if (Number(raw.version) > 1) return send(res, 400, { error: t('Este bot foi exportado por uma versão mais nova do KodeBots. Atualize o KodeBots e tente de novo.') });
       const bot = await joinBot(part, (await listBots()).map((b) => b.id));
       await diary(t('**dono** importou o bot {name} de um arquivo', { name: bot.name }));
-      return send(res, 200, bot);
+      // The screen says so when the file had text nobody could see.
+      return send(res, 200, { ...bot, hidden: part.hidden });
     }
 
     // ----- ready teams: several bots and their routines as one file -----

@@ -70,6 +70,8 @@ const dict: Dict = {
   "Quais bots entram no time? (até 8)": "¿Qué bots entran al equipo? (hasta 8)",
   "Incluir as rotinas destes bots.": "Incluir las rutinas de estos bots.",
   "Vão o nome, a tarefa, o dia e a hora. Quem receber decide se liga.": "Van el nombre, la tarea, el día y la hora. Quien las reciba decide si las enciende.",
+  "Este arquivo tinha texto invisível, que foi retirado: 1 caractere. O que você lê aqui é exatamente o que será guardado.": "Este archivo tenía texto invisible, que se quitó: 1 carácter. Lo que lees aquí es exactamente lo que se va a guardar.",
+  "Este arquivo tinha texto invisível, que foi retirado: {n} caracteres. O que você lê aqui é exatamente o que será guardado.": "Este archivo tenía texto invisible, que se quitó: {n} caracteres. Lo que lees aquí es exactamente lo que se va a guardar.",
 };
 
 export default dict;

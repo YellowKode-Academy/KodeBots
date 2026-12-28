@@ -10,6 +10,7 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, promises as fs } from 'node:fs';
 import path from 'node:path';
+import { foldName, nameLine, oneLine, shown, type Hidden } from '../shared/clean';
 import type { Locale } from '../shared/i18n';
 import { t } from './i18n';
 import { MAX_ROUTINES, shapeRoutine, type Every, type Routine } from './routines';
@@ -31,6 +32,8 @@ export interface BotPart {
   proofs: { ask: string; expect: string }[];
   /** Names only, for the owner to know what to connect. Never an address or a credential. */
   connections: string[];
+  /** How many characters that cannot be seen were taken out of the file while it was read. */
+  hidden: number;
 }
 
 export interface TeamRoutine {
@@ -54,6 +57,8 @@ export interface Team {
   boss: string;
   bots: BotPart[];
   routines: TeamRoutine[];
+  /** Characters that cannot be seen taken out of the whole file, the bots included. */
+  hidden: number;
 }
 
 /** A team as the screen shows it before anything exists: the names are the ones the bots will get. */
@@ -67,28 +72,23 @@ export type TeamProblem = 'shape' | 'version' | 'empty' | 'many';
 const ID = /^[a-z0-9-]{1,40}$/;
 const record = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 
-/**
- * A short text that is shown on one line and written to the log: only text is accepted, and line
- * breaks, control characters and the marks that reverse the reading order become spaces, so a
- * name cannot draw a second line or hide what it says.
- */
-export function oneLine(v: unknown, max: number): string {
-  if (typeof v !== 'string') return '';
-  return v
-    .replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, max)
-    .trim();
-}
+// The cleaning of a text from a file lives in shared/clean.ts, where the screen uses it too.
+export { foldName, nameLine, oneLine, shown };
 
-/** The same name, or the name with the next free number: "Vendas", "Vendas 2", "Vendas 3". */
+/**
+ * The same name, or the name with the next free number: "Vendas", "Vendas 2", "Vendas 3". `taken`
+ * holds names as `foldName` writes them, so "VENDAS", "Vendás" and a look-alike count as taken.
+ * A name that is the numbered copy of a name in use goes on counting from that name: with
+ * "Vendas" and "Vendas 2" taken, "Vendas 2" becomes "Vendas 3", never "Vendas 2 2".
+ */
 export function freeName(name: string, taken: Set<string>, max = 30): string {
-  if (!taken.has(name.toLowerCase())) return name;
+  if (!taken.has(foldName(name))) return name;
+  const short = name.replace(/ \d{1,3}$/, '');
+  const stem = short && short !== name && taken.has(foldName(short)) ? short : name;
   for (let n = 2; ; n++) {
     const tail = ` ${n}`;
-    const next = name.slice(0, max - tail.length).trimEnd() + tail;
-    if (!taken.has(next.toLowerCase())) return next;
+    const next = [...stem].slice(0, max - tail.length).join('').trimEnd() + tail;
+    if (!taken.has(foldName(next))) return next;
   }
 }
 
@@ -100,7 +100,9 @@ export function freeName(name: string, taken: Set<string>, max = 30): string {
 export function readTeam(raw: unknown, readBot: (file: Record<string, unknown>) => BotPart | null): { team: Team } | { problem: TeamProblem } {
   const file = record(raw);
   const info = record(file.team);
-  const name = oneLine(info.name, 60);
+  /** What was taken out of the texts of the team itself and of its routines. */
+  const hidden: Hidden = { n: 0 };
+  const name = oneLine(info.name, 60, hidden);
   if (file.kodebots !== 'team' || !name || !Array.isArray(file.bots)) return { problem: 'shape' };
   if (Number(file.version) > 1) return { problem: 'version' };
   if (!file.bots.length) return { problem: 'empty' };
@@ -108,7 +110,7 @@ export function readTeam(raw: unknown, readBot: (file: Record<string, unknown>) 
   if (file.bots.length > TEAM_MAX.bots || routinesRaw.length > TEAM_MAX.routines) return { problem: 'many' };
 
   const bots: BotPart[] = [];
-  /** Name in lower case -> the name as the first bot of that name wrote it. */
+  /** Name as `foldName` writes it -> the name as the first bot of that name wrote it. */
   const written = new Map<string, string>();
   for (const entry of file.bots) {
     const one = record(entry);
@@ -117,29 +119,32 @@ export function readTeam(raw: unknown, readBot: (file: Record<string, unknown>) 
     if (!part) return { problem: 'shape' };
     // Two bots of the same name in one file: a routine written for that name goes to the first.
     // The names stay as written here; `settle` gives each bot the name it will really have.
-    if (!written.has(part.name.toLowerCase())) written.set(part.name.toLowerCase(), part.name);
+    if (!written.has(foldName(part.name))) written.set(foldName(part.name), part.name);
     bots.push(part);
   }
 
   const routines: TeamRoutine[] = [];
   for (const entry of routinesRaw) {
     const one = record(entry);
-    const bot = written.get(oneLine(one.bot, 30).toLowerCase());
+    const bot = written.get(foldName(nameLine(one.bot, 30)));
+    const mine: Hidden = { n: 0 };
     // The schedule is read by the rules of the Routines screen. Whether it is on is not read at all.
-    const shape = shapeRoutine({ name: oneLine(one.name, 60), task: typeof one.task === 'string' ? one.task.slice(0, 4000) : '', every: one.every, time: one.time, weekday: one.weekday, monthDay: one.monthDay });
+    const shape = shapeRoutine({ name: oneLine(one.name, 60, mine), task: shown(one.task, 4000, mine), every: one.every, time: one.time, weekday: one.weekday, monthDay: one.monthDay });
     if (!bot || !shape.task || !shape.time) continue;
+    hidden.n += mine.n;
     routines.push({ name: oneLine(shape.name, 60), bot, task: shape.task, every: shape.every, time: shape.time, weekday: shape.weekday, monthDay: shape.monthDay });
   }
 
   return {
     team: {
       name,
-      kind: oneLine(info.kind, 80),
-      icon: oneLine(info.icon, 8) || '👥',
-      description: oneLine(info.description, 600),
-      boss: written.get(oneLine(info.orchestrator, 30).toLowerCase()) ?? '',
+      kind: oneLine(info.kind, 80, hidden),
+      icon: oneLine(info.icon, 8, hidden) || '👥',
+      description: oneLine(info.description, 600, hidden),
+      boss: written.get(foldName(nameLine(info.orchestrator, 30))) ?? '',
       bots,
       routines,
+      hidden: hidden.n + bots.reduce((sum, b) => sum + b.hidden, 0),
     },
   };
 }
@@ -151,18 +156,18 @@ export function readTeam(raw: unknown, readBot: (file: Record<string, unknown>) 
  * has, counting the names written further down the file as taken.
  */
 export function settle(team: Team, names: string[]): TeamView {
-  const taken = new Set(names.map((n) => n.toLowerCase()));
-  const ahead = team.bots.map((b) => b.name.toLowerCase());
-  /** Name as written (lower case) -> the final name of the first bot that wrote it. */
+  const taken = new Set(names.map(foldName));
+  const ahead = team.bots.map((b) => foldName(b.name));
+  /** Name as written (folded) -> the final name of the first bot that wrote it. */
   const renamed = new Map<string, string>();
   const bots = team.bots.map((part, i) => {
-    const key = part.name.toLowerCase();
+    const key = foldName(part.name);
     const final = taken.has(key) ? freeName(part.name, new Set([...taken, ...ahead.slice(i + 1)])) : part.name;
-    taken.add(final.toLowerCase());
+    taken.add(foldName(final));
     if (!renamed.has(key)) renamed.set(key, final);
     return { ...part, name: final, was: final === part.name ? '' : part.name };
   });
-  const now = (name: string) => renamed.get(name.toLowerCase()) ?? '';
+  const now = (name: string) => renamed.get(foldName(name)) ?? '';
   return { ...team, boss: now(team.boss), bots, routines: team.routines.map((r) => ({ ...r, bot: now(r.bot) })).filter((r) => r.bot) };
 }
 
@@ -365,13 +370,13 @@ export function teamDesk(host: TeamHost) {
       const part = file ? host.readBot(file) : null;
       if (!part) return refuse(404, t('bot não encontrado'));
       const final = freeName(part.name, taken);
-      taken.add(final.toLowerCase());
+      taken.add(foldName(final));
       nameOf.set(id, final);
       parts.push({ ...part, name: final });
     }
     // Only when and what: whether a routine is on, its project and how its last run went stay here.
     const routines = body.routines === false ? [] : (await host.routines()).filter((r) => nameOf.has(r.bot)).slice(0, TEAM_MAX.routines).map((r) => ({ name: r.name, bot: nameOf.get(r.bot)!, task: r.task.slice(0, 4000), every: r.every, time: r.time, weekday: r.weekday, monthDay: r.monthDay }));
-    const draft = teamFile({ name, kind: oneLine(body.kind, 80), icon: oneLine(body.icon, 8) || '👥', description: oneLine(body.description, 600), boss: nameOf.get(await host.boss()) ?? '', bots: parts, routines });
+    const draft = teamFile({ name, kind: oneLine(body.kind, 80), icon: oneLine(body.icon, 8) || '👥', description: oneLine(body.description, 600), boss: nameOf.get(await host.boss()) ?? '', bots: parts, routines, hidden: 0 });
     // What leaves is what the reader of team files accepts, so a file made here always comes back in.
     const read = readTeam(draft, host.readBot);
     if ('problem' in read) return refuse(400, problemText(read.problem));

@@ -6,6 +6,7 @@ import { h, toast } from './dom';
 import { t } from './i18n';
 import { errorText, field, type Ctx } from './pages';
 import { scheduleText } from './pages-routines';
+import { hiddenNote } from './teams-logic';
 
 interface TeamBot {
   name: string;
@@ -32,7 +33,7 @@ interface TeamRoutine {
 
 /** A team as the server read it, and what the company looks like today. */
 interface TeamPreview {
-  team: { name: string; kind: string; icon: string; description: string; boss: string; bots: TeamBot[]; routines: TeamRoutine[] };
+  team: { name: string; kind: string; icon: string; description: string; boss: string; bots: TeamBot[]; routines: TeamRoutine[]; hidden: number };
   now: { boss: string; routineRoom: number; fits: boolean };
 }
 
@@ -200,6 +201,7 @@ export function openTeams(ctx: Ctx) {
         t('Leia abaixo o que cada bot é instruído a fazer: é esse texto que diz a ele como agir. Os bots entram sem nenhuma conexão e com a autonomia padrão da empresa, e as rotinas chegam desligadas. Nada roda nem gasta até você ligar.'),
       ),
       fromApp ? null : h('p.muted', t('Este time veio de um arquivo, não da galeria do KodeBots. Instale só se você confia em quem mandou e depois de ler as instruções de cada bot.')),
+      team.hidden ? h('p.tip', hiddenNote(team.hidden)) : null,
       h('h3', t('Os bots deste time: {n}', { n: team.bots.length })),
       ...team.bots.map((bot, i) => botBlock(bot, i === 0)),
       h('h3', t('Rotinas sugeridas: {n}', { n: team.routines.length })),

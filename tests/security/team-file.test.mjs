@@ -177,7 +177,8 @@ describe('names that try to be something else', () => {
     const outside = () => readdirSync(app.base).sort();
     const homeBefore = readdirSync(app.home).sort();
     const baseBefore = outside();
-    const names = ['../../config/vault-key', '..\\..\\evil', 'C:\\Windows\\win.ini', '/etc/passwd', 'a/../../b', '....', 'CON', 'config', 'Empty'];
+    // A name with no letter of the Latin alphabet has no id of its own: it becomes "bot". (A name with no letter at all is refused.)
+    const names = ['../../config/vault-key', '..\\..\\evil', 'C:\\Windows\\win.ini', '/etc/passwd', 'a/../../b', 'Бот', 'CON', 'config', 'Empty'];
     // A team holds at most eight bots, so the names arrive in two files.
     const made = [];
     for (const part of [names.slice(0, 5), names.slice(5)]) {
@@ -233,7 +234,8 @@ describe('names that try to be something else', () => {
       assert.equal(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/.test(b.name + b.role), false, JSON.stringify(b.name));
       assert.ok(b.name.length <= 30 && b.role.length <= 50);
     }
-    assert.deepEqual(res.json.bots.slice(1).map((b) => b.name), ['evil txt.exe', 'Zero Width']);
+    // What cannot be seen is taken out, not turned into a space: the name is what the owner reads.
+    assert.deepEqual(res.json.bots.slice(1).map((b) => b.name), ['eviltxt.exe', 'ZeroWidth']);
   });
 });
 

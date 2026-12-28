@@ -19,10 +19,12 @@ const STARTERS = ['lupa', 'tinta', 'byte', 'maestro'];
 let app;
 let catalog;
 let shared;
+let clean;
 before(async () => {
   installFakeDom({ locale: 'pt' });
   app = await boot();
   await app.assertFakeClaude();
+  clean = await app.load('/shared/clean.ts');
   catalog = await app.load('/src/catalog.ts');
   await app.load('/src/i18n.ts');
   shared = await app.load('/shared/i18n.ts');
@@ -53,6 +55,16 @@ describe('the gallery folder', () => {
         assert.equal(/https?:\/\/|www\./i.test(text), false, `${id}/${locale}: a link`);
         assert.equal(/[\w.+-]+@[\w-]+\.[a-z]{2,}/i.test(text), false, `${id}/${locale}: an e-mail address`);
         assert.equal(/[A-Za-z]:\\\\?Users|\/Users\/|\/home\/\w/i.test(text), false, `${id}/${locale}: a path of a user folder`);
+      }
+    });
+
+    test(`${id}: no text that cannot be seen`, async () => {
+      // The owner reads a team before installing it: a character that draws nothing would be an instruction nobody read.
+      const strings = (v) => (typeof v === 'string' ? [v] : v && typeof v === 'object' ? Object.values(v).flatMap(strings) : []);
+      for (const locale of LOCALES) {
+        for (const text of strings(raw(id, locale))) assert.equal(clean.visible(text).removed, 0, `${id}/${locale}: a character that cannot be seen in ${JSON.stringify(text.slice(0, 60))}`);
+        await useLocale(locale);
+        assert.equal((await app.call('GET', `teams/${id}`)).json.team.hidden, 0, `${id}/${locale}: the app took nothing out`);
       }
     });
   }
