@@ -326,6 +326,8 @@ const dict: Dict = {
   "O time não pôde ser instalado agora, e o que chegou a ser criado foi desfeito: os bots dele foram para a lixeira e nenhuma rotina ficou. Feche os programas que estejam usando a pasta de dados e tente de novo.": "The team could not be installed now, and what had been created was undone: its bots went to the trash and no routine stayed. Close the programs that are using the data folder and try again.",
   "o bot {name} não pôde ser criado por inteiro, e o que chegou a ser gravado dele foi para a lixeira (trash/{file})": "the bot {name} could not be created whole, and what had been written of it went to the trash (trash/{file})",
   "{name} terminou a resposta pedindo para repassar tarefas a outros bots, e nada foi repassado: só o orquestrador da empresa divide o trabalho. Para {name} dividir o trabalho, escolha-o como orquestrador na página dele, na aba \"Como trabalha\".": "{name} ended the answer asking to hand tasks on to other bots, and nothing was handed on: only the coordinator of the company divides the work. For {name} to divide the work, choose it as the coordinator on its page, in the \"How it works\" tab.",
+  "{name} tentou passar uma tarefa para \"{who}\", mas nenhum bot da empresa tem esse nome. Essa tarefa não foi repassada.": "{name} tried to hand a task on to \"{who}\", but no bot of the company has that name. That task was not handed on.",
+  "{name} tentou passar uma tarefa para \"{who}\", mas mais de um bot da empresa tem esse nome. Essa tarefa não foi repassada: dê nomes diferentes a esses bots.": "{name} tried to hand a task on to \"{who}\", but more than one bot of the company has that name. That task was not handed on: give those bots different names.",
 };
 
 export default dict;
