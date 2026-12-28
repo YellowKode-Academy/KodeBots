@@ -6,7 +6,7 @@ import { h, toast } from './dom';
 import { t } from './i18n';
 import { errorText, field, type Ctx } from './pages';
 import { scheduleText } from './pages-routines';
-import { bossChoices, bossTicked, hiddenNote, leftNotes, renameNote, teamFileName, type BossNow, type Left } from './teams-logic';
+import { bossChoices, bossTicked, hiddenNote, leftNotes, readPicked, renameNote, teamFileName, type BossNow, type Left } from './teams-logic';
 
 interface TeamBot {
   name: string;
@@ -73,9 +73,6 @@ const teamsApi = {
 const STARTERS = ['lupa', 'tinta', 'byte', 'maestro'];
 export const stillStarting = (ctx: Ctx) => ctx.state.bots.every((b) => STARTERS.includes(b.id));
 
-/** A team file is text: far past this, it is something else. The server refuses a little above it. */
-const MAX_FILE = 900_000;
-
 export function openTeams(ctx: Ctx) {
   const dialog = h('dialog.sheet.modes.teams');
   const close = () => (dialog.close(), dialog.remove());
@@ -93,14 +90,9 @@ export function openTeams(ctx: Ctx) {
     const chosen = picker.files?.[0];
     picker.value = '';
     if (!chosen) return;
-    let file: unknown;
-    try {
-      if (chosen.size > MAX_FILE) throw new Error('size');
-      file = JSON.parse(await chosen.text());
-    } catch {
-      return toast(t('Este arquivo não é um time do KodeBots. Escolha um arquivo exportado em Bots → Times prontos.'), 'error');
-    }
-    if ((file as { kodebots?: unknown } | null)?.kodebots === 'bot') return toast(t('Este arquivo é de um bot só. Feche esta janela e use "Importar um bot", na tela de Bots.'), 'error');
+    const read = await readPicked('team', chosen);
+    if ('problem' in read) return toast(read.problem, 'error');
+    const { file } = read;
     try {
       preview(await teamsApi.check(file), { file });
     } catch (e) {

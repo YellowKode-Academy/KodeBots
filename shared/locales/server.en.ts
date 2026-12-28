@@ -302,13 +302,11 @@ const dict: Dict = {
   "Você já tem {n} rotinas, que é o máximo. Exclua uma para criar outra.": "You already have {n} routines, which is the most allowed. Delete one to create another.",
   "uma rotina": "a routine",
   "Este arquivo não é um bot do KodeBots. Escolha um arquivo exportado pela tela de um bot.": "This file is not a KodeBots bot. Choose a file exported from a bot's screen.",
-  "Este bot foi exportado por uma versão mais nova do KodeBots. Atualize o KodeBots e tente de novo.": "This bot was exported by a newer version of KodeBots. Update KodeBots and try again.",
   "**dono** importou o bot {name} de um arquivo": "**owner** imported the bot {name} from a file",
   "Aqui o KodeBots não foi aberto como aplicativo. Para fechar, feche a janela do terminal em que ele está rodando.": "Here KodeBots was not opened as an app. To close it, close the terminal window it is running in.",
   "Há bots trabalhando agora. Fechar o KodeBots interrompe o trabalho deles.": "Bots are working right now. Closing KodeBots interrupts their work.",
   "o KodeBots foi fechado pela tela (Ajustes → Computador)": "KodeBots was closed from the screen (Settings → Computer)",
   // ready teams
-  "Este time foi exportado por uma versão mais nova do KodeBots. Atualize o KodeBots e tente de novo.": "This team was exported by a newer version of KodeBots. Update KodeBots and try again.",
   "Este arquivo de time não tem nenhum bot.": "This team file has no bots.",
   "Este arquivo tem bots ou rotinas demais para ser um time. O máximo é de {bots} bots e {routines} rotinas.": "This file has too many bots or routines to be a team. The most allowed is {bots} bots and {routines} routines.",
   "Este arquivo não é um time do KodeBots. Escolha um arquivo exportado em Bots → Times prontos.": "This file is not a KodeBots team. Choose a file exported in Bots → Ready teams.",
@@ -334,6 +332,10 @@ const dict: Dict = {
   "{bot}: nas provas": "{bot}: in the proofs",
   "no nome ou na descrição do time": "in the name or the description of the team",
   "na rotina \"{name}\", de {bot}": "in the routine \"{name}\", of {bot}",
+  "Este time foi salvo por uma versão mais nova do KodeBots, ou o arquivo está danificado. Atualize o KodeBots e tente de novo, ou peça o arquivo outra vez a quem mandou.": "This team was saved by a newer version of KodeBots, or the file is damaged. Update KodeBots and try again, or ask whoever sent the file to send it again.",
+  "Este bot foi salvo por uma versão mais nova do KodeBots, ou o arquivo está danificado. Atualize o KodeBots e tente de novo, ou peça o arquivo outra vez a quem mandou.": "This bot was saved by a newer version of KodeBots, or the file is damaged. Update KodeBots and try again, or ask whoever sent the file to send it again.",
+  "Este arquivo é de um bot só, não de um time. Para trazê-lo, use \"Importar um bot\", na tela de Bots.": "This file holds a single bot, not a team. To bring it in, use \"Import a bot\", on the Bots screen.",
+  "Este arquivo é de um time, não de um bot só. Para trazê-lo, use \"Times prontos\", na tela de Bots, e depois \"Importar um time de um arquivo\".": "This file holds a team, not a single bot. To bring it in, use \"Ready teams\", on the Bots screen, and then \"Import a team from a file\".",
 };
 
 export default dict;

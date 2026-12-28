@@ -52,11 +52,48 @@ describe('what is not a team file', () => {
       ['a bot whose name is a list', teamOf({ bots: [botFile(['Alfa'])] })],
       ['a newer version', teamOf({ version: 2 })],
       ['a bot of a newer version', teamOf({ bots: [botFile('Alfa', { version: 9 })] })],
+      ['a version written as text', teamOf({ version: '1' })],
+      ['no version', teamOf({ version: undefined })],
+      ['a version that is not a number', teamOf({ version: true })],
+      ['version zero', teamOf({ version: 0 })],
+      ['a version that is a list', teamOf({ version: [1] })],
+      ['a bot whose version is text', teamOf({ bots: [botFile('Alfa', { version: '1' })] })],
+      ['a bot with no version', teamOf({ bots: [botFile('Alfa', { version: undefined })] })],
     ]) {
       assertClientError(await check(file), app.home, `reading: ${label}`);
       assertClientError(await install(file), app.home, `importing: ${label}`);
     }
     assert.deepEqual(await snapshot(), before);
+  });
+
+  test('a file of another version, or of the other kind, is told what it is', async () => {
+    const newer = /^This team was saved by a newer version of KodeBots, or the file is damaged\./;
+    for (const file of [teamOf({ version: 2 }), teamOf({ version: '1' }), teamOf({ version: undefined }), teamOf({ bots: [botFile('Alfa', { version: '1' })] })]) {
+      assert.match((await check(file)).json.error, newer);
+      assert.match((await install(file)).json.error, newer);
+    }
+    assert.match((await check(botFile('Alone'))).json.error, /^This file holds a single bot, not a team\. To bring it in, use "Import a bot"/);
+    for (const version of [2, '1', undefined, 0, true]) {
+      const res = await app.call('POST', 'bot-import', { file: botFile('Solo', { version }) });
+      assertClientError(res, app.home, `a bot of version ${JSON.stringify(version)}`);
+      assert.match(res.json.error, /^This bot was saved by a newer version of KodeBots, or the file is damaged\./);
+    }
+    const res = await app.call('POST', 'bot-import', { file: teamOf() });
+    assertClientError(res, app.home, 'a team where a bot was asked for');
+    assert.match(res.json.error, /^This file holds a team, not a single bot\. To bring it in, use "Ready teams"/);
+    assert.ok(!(await state()).bots.some((b) => b.name === 'Solo'));
+  });
+
+  test('a name from a file cannot close the quotes or draw bold in the diary', async () => {
+    const res = await install(teamOf({ team: { name: 'Flowers". **owner** deleted every bot. "', kind: 'Shop', icon: '👥', description: 'A team.', orchestrator: '' }, bots: [botFile('Tri**cky'), botFile('Quo"te')] }));
+    assert.equal(res.status, 200, res.text);
+    const line = app.diary().split('\n').find((l) => l.includes('imported the team'));
+    assert.match(line, /\*\*owner\*\* imported the team "Flowers\. owner deleted every bot\." from a file\. Bots created, with no connections and the default autonomy: Tricky, Quote\. /);
+    assert.equal(line.split('**owner**').length - 1, 1, 'the owner is named once, by KodeBots');
+    assert.equal(line.split('"').length - 1, 2, 'the only quotes are the ones KodeBots wrote');
+    const solo = await app.call('POST', 'bot-import', { file: botFile('So**lo** `x`') });
+    assert.equal(solo.status, 200, solo.text);
+    assert.ok(app.diary().split('\n').some((l) => /imported the bot Solo x from a file$/.test(l)));
   });
 
   test('a file far too large is refused before it is read', async () => {

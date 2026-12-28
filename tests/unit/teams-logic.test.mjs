@@ -93,3 +93,41 @@ describe('what is said about a saved team file', () => {
     assert.ok(logic.teamFileName('a'.repeat(200)).length <= 54);
   });
 });
+
+describe('what a picked file is said to be', () => {
+  const picked = (value, size) => {
+    const text = typeof value === 'string' ? value : JSON.stringify(value);
+    return { size: size ?? text.length, text: async () => text };
+  };
+  const bot = { kodebots: 'bot', version: 1, bot: { name: 'Vendas' }, soul: '# Vendas' };
+  const team = { kodebots: 'team', version: 1, team: { name: 'Loja' }, bots: [bot], routines: [] };
+
+  test('the right kind of file goes on', async () => {
+    assert.deepEqual(await logic.readPicked('bot', picked(bot)), { file: bot });
+    assert.deepEqual(await logic.readPicked('team', picked(team)), { file: team });
+    assert.deepEqual(await logic.readPicked('team', picked('\uFEFF' + JSON.stringify(team))), { file: team }, 'a file saved with a mark at the start');
+  });
+
+  test('a team where a bot was asked for, and the reverse, is told where it goes', async () => {
+    assert.match((await logic.readPicked('bot', picked(team))).problem, /^Este arquivo é de um time, não de um bot só\. Para trazê-lo, use "Times prontos"/);
+    assert.match((await logic.readPicked('team', picked(bot))).problem, /^Este arquivo é de um bot só\. Feche esta janela e use "Importar um bot"/);
+  });
+
+  test('a file that is too big is said to be too big, and is not read', async () => {
+    let read = false;
+    const big = (size) => ({ size, text: async () => ((read = true), '{}') });
+    assert.match((await logic.readPicked('bot', big(logic.MAX_BOT_FILE + 1))).problem, /^Este arquivo é grande demais para ser um bot do KodeBots/);
+    assert.match((await logic.readPicked('team', big(logic.MAX_TEAM_FILE + 1))).problem, /^Este arquivo é grande demais para ser um time do KodeBots/);
+    assert.equal(read, false);
+    assert.ok('file' in (await logic.readPicked('team', picked(team, logic.MAX_BOT_FILE + 1))), 'a team may be bigger than one bot');
+  });
+
+  test('anything else is not a KodeBots file of that kind', async () => {
+    for (const value of ['{ not json', '', 'null', '[]', '"text"', '7', { kodebots: 'project' }, {}, { kodebots: 'bot' }, { kodebots: 'bot', bot: { name: '' } }]) {
+      assert.match((await logic.readPicked('bot', picked(value))).problem, /^Este arquivo não é um bot do KodeBots\./, JSON.stringify(value));
+    }
+    for (const value of ['{ not json', 'null', '[]', { kodebots: 'project' }, {}]) {
+      assert.match((await logic.readPicked('team', picked(value))).problem, /^Este arquivo não é um time do KodeBots\./, JSON.stringify(value));
+    }
+  });
+});

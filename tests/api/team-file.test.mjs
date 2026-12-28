@@ -2,7 +2,7 @@
 // several bot files and the routines suggested for them. Reading one creates nothing; installing
 // one creates bots with no connection and the default autonomy, and routines that are off.
 import assert from 'node:assert/strict';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { assertClientError, boot, ROOT, SECRET } from '../helpers/api/harness.mjs';
@@ -202,7 +202,7 @@ describe('a team from a file', () => {
   });
 
   test('a file with no routines and no coordinator is still a team', async () => {
-    const res = await install({ file: { kodebots: 'team', team: { name: 'Solo' }, bots: [botFile('Onlyone')] }, boss: true });
+    const res = await install({ file: { kodebots: 'team', version: 1, team: { name: 'Solo' }, bots: [botFile('Onlyone')] }, boss: true });
     assert.equal(res.status, 200, res.text);
     assert.deepEqual([res.json.bots.length, res.json.routines, res.json.boss], [1, 0, '']);
   });
@@ -301,9 +301,76 @@ describe('the built app finds the gallery', () => {
     writeFileSync(path.join(dir, 'broken', 'en.json'), '{ not json');
     writeFileSync(path.join(dir, 'not-a-team', 'en.json'), JSON.stringify(botFile('Alone')));
     writeFileSync(path.join(dir, 'Bad Name', 'en.json'), JSON.stringify(teamOf()));
-    const desk = teams.teamDesk({ gallery: dir, locale: async () => 'pt', readBot: (f) => (f.kodebots === 'bot' ? { name: f.bot.name, role: '', color: '', shape: '', model: '', helpers: [], soul: '', proofs: [], connections: [] } : null), bots: async () => [], boss: async () => '', routines: async () => [] });
+    const desk = teams.teamDesk({ gallery: dir, locale: async () => 'pt', readBot: (f) => (f.kodebots === 'bot' ? { name: f.bot.name, role: '', color: '', shape: '', model: '', helpers: [], soul: '', proofs: [], connections: [] } : null), bots: async () => [], boss: async () => '', routines: async () => [], log: () => undefined });
     const res = await desk.answer('GET teams', '', {});
     assert.deepEqual(res.body.map((x) => x.id), ['good'], 'pt is missing, so the English file is the one shown');
+  });
+
+  /** A gallery in a folder of the test, read by the code the routes use, with what was written to the log. */
+  async function galleryOf(name, locale = 'pt') {
+    const teams = await app.load('/server/teams.ts');
+    const dir = path.join(app.base, name);
+    mkdirSync(dir, { recursive: true });
+    const log = [];
+    const part = (f) => (f.kodebots === 'bot' && f.bot?.name ? { name: f.bot.name, role: '', color: '', shape: '', helpers: [], soul: '', proofs: [], connections: [], hidden: 0 } : null);
+    const desk = teams.teamDesk({ gallery: dir, locale: async () => locale, readBot: part, bots: async () => [], boss: async () => '', bossStarter: async () => false, routines: async () => [], log: (line) => log.push(line) });
+    const put = (id, lang, content) => {
+      mkdirSync(path.join(dir, id), { recursive: true });
+      writeFileSync(path.join(dir, id, `${lang}.json`), typeof content === 'string' ? content : JSON.stringify(content));
+    };
+    return { dir, desk, log, put };
+  }
+  const named = (name) => teamOf({ team: { name, kind: 'Shop', icon: '💐', description: 'A team.', orchestrator: 'Petal' } });
+
+  test('a damaged file of one language does not hide the team: another language is shown, and the app log says which file', async () => {
+    const { desk, log, put } = await galleryOf('gallery-damaged');
+    put('flores', 'pt', '{ not json');
+    put('flores', 'en', named('In English'));
+    put('flores', 'es', named('En español'));
+    put('pizza', 'pt', { ...named('Em português'), version: 2 });
+    put('pizza', 'es', named('En español'));
+    put('pao', 'pt', named('Em português'));
+    put('pao', 'en', '{ not json');
+    const list = (await desk.answer('GET teams', '', {})).body;
+    assert.deepEqual(list.map((x) => [x.id, x.name]), [['pao', 'Em português'], ['pizza', 'En español'], ['flores', 'In English']].sort((a, b) => a[1].localeCompare(b[1])));
+    assert.equal((await desk.answer('GET teams/:id', 'flores', {})).body.team.name, 'In English', 'English comes before the other languages');
+    assert.deepEqual(log.sort(), ['ready teams: teams/flores/pt.json was passed over: not valid JSON, or could not be read', 'ready teams: teams/pizza/pt.json was passed over: not a team file (version)']);
+    await desk.answer('GET teams', '', {});
+    assert.equal(log.length, 2, 'each file is reported once, not every time the screen opens');
+    assert.ok(!log.join('\n').includes(app.base), 'no path of the computer in the log line');
+  });
+
+  test('a team with no readable language is left out and answers "not in the gallery"', async () => {
+    const { desk, log, put } = await galleryOf('gallery-all-bad');
+    put('quebrado', 'pt', '{ not json');
+    put('quebrado', 'en', botFile('Alone'));
+    assert.deepEqual((await desk.answer('GET teams', '', {})).body, []);
+    assert.equal((await desk.answer('GET teams/:id', 'quebrado', {})).status, 404);
+    assert.equal(log.length, 2);
+  });
+
+  test('a folder or a file that is a link to somewhere else is neither listed nor served', async (ctx) => {
+    const { dir, desk, put } = await galleryOf('gallery-links', 'en');
+    put('real', 'en', named('Real'));
+    const outside = path.join(app.base, 'outside-the-gallery');
+    mkdirSync(path.join(outside, 'team'), { recursive: true });
+    writeFileSync(path.join(outside, 'team', 'en.json'), JSON.stringify(named('From outside')));
+    try {
+      symlinkSync(path.join(outside, 'team'), path.join(dir, 'linked'), 'junction');
+    } catch {
+      return ctx.skip('this system does not let the test make a link');
+    }
+    assert.deepEqual((await desk.answer('GET teams', '', {})).body.map((x) => x.id), ['real']);
+    assert.equal((await desk.answer('GET teams/:id', 'linked', {})).status, 404, 'asked for by name, it is not served either');
+    assert.equal((await desk.answer('POST team-import', '', { gallery: 'linked' })).status, 404);
+    // A file that is a link, inside a real folder. Making one needs a permission Windows does not give by default.
+    mkdirSync(path.join(dir, 'half'), { recursive: true });
+    try {
+      symlinkSync(path.join(outside, 'team', 'en.json'), path.join(dir, 'half', 'en.json'), 'file');
+    } catch {
+      return;
+    }
+    assert.equal((await desk.answer('GET teams/:id', 'half', {})).status, 404);
   });
 });
 

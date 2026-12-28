@@ -4,7 +4,7 @@ import { HELPER_PRESETS, MODE_INFO, MODELS } from './catalog';
 import { h, leave, toast } from './dom';
 import { localeTag, sourceOf, t } from './i18n';
 import { openTeams } from './pages-teams';
-import { hiddenNote, readable } from './teams-logic';
+import { hiddenNote, readable, readPicked } from './teams-logic';
 import { proofsTab } from './proofs';
 
 export interface Ctx {
@@ -240,15 +240,10 @@ export function botsPage(ctx: Ctx): HTMLElement {
     const chosen = picker.files?.[0];
     picker.value = '';
     if (!chosen) return;
-    try {
-      // A bot file is small: something far bigger is not one.
-      if (chosen.size > 400_000) throw new Error('size');
-      const file = JSON.parse(await chosen.text()) as BotFile;
-      if (!file || file.kodebots !== 'bot' || !file.bot?.name) throw new Error('shape');
-      preview(file);
-    } catch {
-      toast(t('Este arquivo não é um bot do KodeBots. Escolha um arquivo exportado pela tela de um bot.'), 'error');
-    }
+    // A team picked here, or a file that is too big, is told what it is instead of "not a bot".
+    const read = await readPicked('bot', chosen);
+    if ('problem' in read) return toast(read.problem, 'error');
+    preview(read.file as unknown as BotFile);
   };
 
   return h(

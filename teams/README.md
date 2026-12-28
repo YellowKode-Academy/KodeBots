@@ -62,21 +62,23 @@ If you send a team, say in the pull request which trade you know it from, and wh
 
 ## What a team file never holds
 
-A file says who the bots are and how they work. It never says what they may do. There is no field for autonomy, permissions, connections with an address, credentials, memory or conversations, and anything extra in the file is ignored when it is read.
+A file says who the bots are and how they work. It never says what they may do. There is no field for autonomy, permissions, the model, connections with an address, credentials, memory or conversations, and anything extra in the file is ignored when it is read. `version` is the number `1`: a file with anything else there is refused as newer or damaged.
 
 When an owner installs a team:
 
-- they read every bot's instructions and every routine first;
+- they read every bot's instructions and every routine first, and what they read is exactly what is stored: characters that cannot be seen are taken out when the file is read, and the screen says how many;
 - the bots start with no connections and with the default autonomy;
 - the routines are created turned off, so nothing runs or spends until the owner turns one on;
-- nothing that exists is replaced: a bot whose name is taken gets a number;
-- who coordinates the company only changes if the owner ticks that choice.
+- nothing that exists is replaced: a bot whose name is taken gets a number, the title of its instructions (`# Name`) follows the new name, and the screen lists the bots that were renamed. The rest of the text is not touched, so it still uses the names you wrote;
+- a new bot never takes the place of one that was deleted: not its routines, not its memory, not its proofs;
+- the team comes whole or does not come: if something fails in the middle, what was created goes to the trash and the diary says so;
+- who coordinates the company only changes if the owner ticks that choice. The box starts ticked only for a team of this gallery, and only when the company has no coordinator or still has the starter coordinator with its instructions as they came. In every other case, and always for a team from a file, it starts unticked, and the screen says what each choice means.
 
 ## How a team works inside the app
 
 Write the instructions for the app as it is, not for a team of people.
 
-- **Only the coordinator divides work.** A specialist has no way to reach a colleague, so it is never told to "ask", "pass to" or "check with" another bot. When a specialist needs something from a colleague, it says so in its answer ("this needs the price list, which Stock keeps"), and the owner or the coordinator takes it from there.
+- **Only the coordinator of the company divides work.** When the owner does not make the team's coordinator the coordinator of the company, that bot works as a specialist too, and the coordinator the company already has learns about the new bots. A specialist has no way to reach a colleague, so it is never told to "ask", "pass to" or "check with" another bot. When a specialist needs something from a colleague, it says so in its answer ("this needs the price list, which Stock keeps"), and the owner or the coordinator takes it from there.
 - **Do not write the protocol blocks.** The app adds what a bot needs to hand over work, to split itself or to ask a person for help. A team file never mentions them.
 - **Each bot is complete on its own.** A routine runs its bot alone, without the coordinator and without the coordinator's checker. So every bot carries its own full limits, and every bot that has a routine has a helper of its own that checks its work.
 - **The first section is `## Missão` / `## Mission` / `## Misión`**, and its first sentence says the job. The coordinator only sees the first 220 characters of that paragraph when it decides who gets a task, so the job comes first and the details after.

@@ -302,13 +302,11 @@ const dict: Dict = {
   "Você já tem {n} rotinas, que é o máximo. Exclua uma para criar outra.": "Ya tienes {n} rutinas, que es el máximo. Elimina una para crear otra.",
   "uma rotina": "una rutina",
   "Este arquivo não é um bot do KodeBots. Escolha um arquivo exportado pela tela de um bot.": "Este archivo no es un bot de KodeBots. Elige un archivo exportado desde la pantalla de un bot.",
-  "Este bot foi exportado por uma versão mais nova do KodeBots. Atualize o KodeBots e tente de novo.": "Este bot fue exportado por una versión más nueva de KodeBots. Actualiza KodeBots e inténtalo de nuevo.",
   "**dono** importou o bot {name} de um arquivo": "**dueño** importó el bot {name} desde un archivo",
   "Aqui o KodeBots não foi aberto como aplicativo. Para fechar, feche a janela do terminal em que ele está rodando.": "Aquí KodeBots no fue abierto como aplicación. Para cerrarlo, cierra la ventana de la terminal en la que está funcionando.",
   "Há bots trabalhando agora. Fechar o KodeBots interrompe o trabalho deles.": "Hay bots trabajando ahora. Cerrar KodeBots interrumpe su trabajo.",
   "o KodeBots foi fechado pela tela (Ajustes → Computador)": "KodeBots fue cerrado desde la pantalla (Ajustes → Computadora)",
   // ready teams
-  "Este time foi exportado por uma versão mais nova do KodeBots. Atualize o KodeBots e tente de novo.": "Este equipo fue exportado por una versión más nueva de KodeBots. Actualiza KodeBots e inténtalo de nuevo.",
   "Este arquivo de time não tem nenhum bot.": "Este archivo de equipo no tiene ningún bot.",
   "Este arquivo tem bots ou rotinas demais para ser um time. O máximo é de {bots} bots e {routines} rotinas.": "Este archivo tiene demasiados bots o rutinas para ser un equipo. El máximo es de {bots} bots y {routines} rutinas.",
   "Este arquivo não é um time do KodeBots. Escolha um arquivo exportado em Bots → Times prontos.": "Este archivo no es un equipo de KodeBots. Elige un archivo exportado en Bots → Equipos listos.",
@@ -334,6 +332,10 @@ const dict: Dict = {
   "{bot}: nas provas": "{bot}: en las pruebas",
   "no nome ou na descrição do time": "en el nombre o la descripción del equipo",
   "na rotina \"{name}\", de {bot}": "en la rutina \"{name}\", de {bot}",
+  "Este time foi salvo por uma versão mais nova do KodeBots, ou o arquivo está danificado. Atualize o KodeBots e tente de novo, ou peça o arquivo outra vez a quem mandou.": "Este equipo fue guardado por una versión más nueva de KodeBots, o el archivo está dañado. Actualiza KodeBots e inténtalo de nuevo, o pide el archivo otra vez a quien lo envió.",
+  "Este bot foi salvo por uma versão mais nova do KodeBots, ou o arquivo está danificado. Atualize o KodeBots e tente de novo, ou peça o arquivo outra vez a quem mandou.": "Este bot fue guardado por una versión más nueva de KodeBots, o el archivo está dañado. Actualiza KodeBots e inténtalo de nuevo, o pide el archivo otra vez a quien lo envió.",
+  "Este arquivo é de um bot só, não de um time. Para trazê-lo, use \"Importar um bot\", na tela de Bots.": "Este archivo es de un solo bot, no de un equipo. Para traerlo, usa \"Importar un bot\", en la pantalla de Bots.",
+  "Este arquivo é de um time, não de um bot só. Para trazê-lo, use \"Times prontos\", na tela de Bots, e depois \"Importar um time de um arquivo\".": "Este archivo es de un equipo, no de un solo bot. Para traerlo, usa \"Equipos listos\", en la pantalla de Bots, y después \"Importar un equipo desde un archivo\".",
 };
 
 export default dict;

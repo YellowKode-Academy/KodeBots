@@ -86,6 +86,9 @@ const dict: Dict = {
   "Não é credencial: salvar assim mesmo": "It is not a credential: save anyway",
   "O arquivo foi salvo, mas não leva tudo: ": "The file was saved, but it does not hold everything: ",
   "Parece haver uma senha, uma chave ou outra credencial neste bot ({places}). Quem receber o arquivo vai poder ler. Salvar o arquivo assim mesmo?": "There seems to be a password, a key or another credential in this bot ({places}). Whoever gets the file will be able to read it. Save the file anyway?",
+  "Este arquivo é grande demais para ser um time do KodeBots: um time salvo pelo KodeBots tem menos de 1 MB.": "This file is too big to be a KodeBots team: a team saved by KodeBots is smaller than 1 MB.",
+  "Este arquivo é grande demais para ser um bot do KodeBots: um bot salvo pelo KodeBots tem menos de 400 KB.": "This file is too big to be a KodeBots bot: a bot saved by KodeBots is smaller than 400 KB.",
+  "Este arquivo é de um time, não de um bot só. Para trazê-lo, use \"Times prontos\", na tela de Bots, e depois \"Importar um time de um arquivo\".": "This file holds a team, not a single bot. To bring it in, use \"Ready teams\", on the Bots screen, and then \"Import a team from a file\".",
 };
 
 export default dict;

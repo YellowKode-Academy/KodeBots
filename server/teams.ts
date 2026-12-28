@@ -67,7 +67,7 @@ export interface TeamView extends Omit<Team, 'bots'> {
   bots: (BotPart & { was: string })[];
 }
 
-export type TeamProblem = 'shape' | 'version' | 'empty' | 'many';
+export type TeamProblem = 'shape' | 'bot' | 'version' | 'empty' | 'many';
 
 const ID = /^[a-z0-9-]{1,40}$/;
 const record = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
@@ -103,8 +103,11 @@ export function readTeam(raw: unknown, readBot: (file: Record<string, unknown>) 
   /** What was taken out of the texts of the team itself and of its routines. */
   const hidden: Hidden = { n: 0 };
   const name = oneLine(info.name, 60, hidden);
+  // The file of a single bot gets its own answer: the owner picked the right kind of thing in the wrong place.
+  if (file.kodebots === 'bot') return { problem: 'bot' };
   if (file.kodebots !== 'team' || !name || !Array.isArray(file.bots)) return { problem: 'shape' };
-  if (Number(file.version) > 1) return { problem: 'version' };
+  // Only the number 1 is version 1. Anything else was written by a newer KodeBots or is damaged: it is not guessed.
+  if (file.version !== 1) return { problem: 'version' };
   if (!file.bots.length) return { problem: 'empty' };
   const routinesRaw = Array.isArray(file.routines) ? file.routines : [];
   if (file.bots.length > TEAM_MAX.bots || routinesRaw.length > TEAM_MAX.routines) return { problem: 'many' };
@@ -114,7 +117,7 @@ export function readTeam(raw: unknown, readBot: (file: Record<string, unknown>) 
   const written = new Map<string, string>();
   for (const entry of file.bots) {
     const one = record(entry);
-    if (Number(one.version) > 1) return { problem: 'version' };
+    if (one.kodebots === 'bot' && one.version !== 1) return { problem: 'version' };
     const part = readBot(one);
     if (!part) return { problem: 'shape' };
     // Two bots of the same name in one file: a routine written for that name goes to the first.
@@ -244,17 +247,32 @@ export function galleryDir(serverDir: string): string {
 /** The languages a gallery team may be written in, the owner's first. */
 const order = (locale: Locale) => [...new Set<string>([locale, 'en', 'pt', 'es'])];
 
-/** One team of the gallery, in the owner's language when the team has it. The id is checked before any path is built. */
-async function galleryFile(dir: string, id: string, locale: Locale): Promise<unknown> {
-  if (!ID.test(id)) return null;
+/** True for a real file or folder of the gallery itself: a link to somewhere else is never followed. */
+const own = async (target: string, kind: 'file' | 'folder') => fs.lstat(target).then((s) => !s.isSymbolicLink() && (kind === 'file' ? s.isFile() : s.isDirectory()), () => false);
+
+/**
+ * One team of the gallery, in the owner's language when the team has it and the app can read it.
+ * A file of one language that is damaged does not hide the team: the next language is shown, English
+ * first, and `log` is told which file was passed over. The id is checked before any path is built.
+ */
+async function galleryTeam(dir: string, id: string, locale: Locale, readBot: (file: Record<string, unknown>) => BotPart | null, log: (line: string) => void): Promise<Team | null> {
+  if (!ID.test(id) || !(await own(path.join(dir, id), 'folder'))) return null;
   for (const lang of order(locale)) {
+    const file = path.join(dir, id, `${lang}.json`);
+    // Not written in this language: nothing to say.
+    if (!(await own(file, 'file'))) continue;
+    let why = 'too large';
     try {
-      const text = await fs.readFile(path.join(dir, id, `${lang}.json`), 'utf8');
-      if (text.length > 1_000_000) continue;
-      return JSON.parse(text.replace(/^\uFEFF/, ''));
+      const text = await fs.readFile(file, 'utf8');
+      if (text.length <= 1_000_000) {
+        const read = readTeam(JSON.parse(text.replace(/^\uFEFF/, '')), readBot);
+        if ('team' in read) return read.team;
+        why = `not a team file (${read.problem})`;
+      }
     } catch {
-      // not written in this language, or not a file the app can read: the next language
+      why = 'not valid JSON, or could not be read';
     }
+    log(`ready teams: teams/${id}/${lang}.json was passed over: ${why}`);
   }
   return null;
 }
@@ -287,6 +305,8 @@ export interface TeamHost {
   routines(): Promise<Routine[]>;
   saveRoutines(list: Routine[]): Promise<void>;
   diary(line: string): Promise<void>;
+  /** A line for whoever looks after the installation (the app log), never for the owner's diary. */
+  log(line: string): void;
   /** Hides a stored credential that someone typed into a text. */
   scrub<T>(value: T): T;
   /** True when the text holds a stored credential that is too short to be hidden without spoiling ordinary words. */
@@ -304,7 +324,8 @@ const refuse = (status: number, error: string): TeamAnswer => ({ status, body: {
 export const plain = (name: string) => name.replace(/["“”„«»*`[\]<>|\\]/g, '').replace(/\s+/g, ' ').trim() || '?';
 
 function problemText(problem: TeamProblem): string {
-  if (problem === 'version') return t('Este time foi exportado por uma versão mais nova do KodeBots. Atualize o KodeBots e tente de novo.');
+  if (problem === 'version') return t('Este time foi salvo por uma versão mais nova do KodeBots, ou o arquivo está danificado. Atualize o KodeBots e tente de novo, ou peça o arquivo outra vez a quem mandou.');
+  if (problem === 'bot') return t('Este arquivo é de um bot só, não de um time. Para trazê-lo, use "Importar um bot", na tela de Bots.');
   if (problem === 'empty') return t('Este arquivo de time não tem nenhum bot.');
   if (problem === 'many') return t('Este arquivo tem bots ou rotinas demais para ser um time. O máximo é de {bots} bots e {routines} rotinas.', { bots: TEAM_MAX.bots, routines: TEAM_MAX.routines });
   return t('Este arquivo não é um time do KodeBots. Escolha um arquivo exportado em Bots → Times prontos.');
@@ -330,10 +351,16 @@ export function teamDesk(host: TeamHost) {
     };
   }
 
+  /** Files already reported to the log: the gallery is read every time the screen opens. */
+  const reported = new Set<string>();
+  const logOnce = (line: string) => {
+    if (reported.has(line)) return;
+    reported.add(line);
+    host.log(line);
+  };
+
   async function fromGallery(id: string): Promise<Team | null> {
-    const raw = await galleryFile(host.gallery, id, await host.locale());
-    const read = raw ? readTeam(raw, host.readBot) : null;
-    return read && 'team' in read ? read.team : null;
+    return galleryTeam(host.gallery, id, await host.locale(), host.readBot, logOnce);
   }
 
   async function list(): Promise<TeamAnswer> {

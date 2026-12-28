@@ -1974,6 +1974,8 @@ const teams = teamDesk({
   diary,
   scrub: scrubDeep,
   shortSecret: holdsShortSecret,
+  // What the app prints goes to the app log when it was opened by its icon, and to the terminal otherwise.
+  log: (line) => console.warn(line),
 });
 
 // ---------- HTTP ----------
@@ -2435,8 +2437,11 @@ async function answer(req: IncomingMessage, res: ServerResponse, url: URL, parts
       const body = await readBody(req);
       const raw = asRecord(body.file);
       const part = readBotFile(raw);
+      // A team picked here is the right kind of file in the wrong place: the owner is told where it goes.
+      if (raw.kodebots === 'team') return send(res, 400, { error: t('Este arquivo é de um time, não de um bot só. Para trazê-lo, use "Times prontos", na tela de Bots, e depois "Importar um time de um arquivo".') });
       if (!part) return send(res, 400, { error: t('Este arquivo não é um bot do KodeBots. Escolha um arquivo exportado pela tela de um bot.') });
-      if (Number(raw.version) > 1) return send(res, 400, { error: t('Este bot foi exportado por uma versão mais nova do KodeBots. Atualize o KodeBots e tente de novo.') });
+      // Only the number 1 is version 1. Anything else was written by a newer KodeBots or is damaged: it is not guessed.
+      if (raw.version !== 1) return send(res, 400, { error: t('Este bot foi salvo por uma versão mais nova do KodeBots, ou o arquivo está danificado. Atualize o KodeBots e tente de novo, ou peça o arquivo outra vez a quem mandou.') });
       const bot = await joinBot(part, (await listBots()).map((b) => b.id));
       await diary(t('**dono** importou o bot {name} de um arquivo', { name: plain(bot.name) }));
       // The screen says so when the file had text nobody could see.

@@ -95,3 +95,29 @@ export function teamFileName(name: string): string {
   const base = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'time';
   return `${base}.kodeteam.json`;
 }
+
+/**
+ * The file the owner picked, read, or the plain reason it cannot be what was asked for here. A file
+ * of the other kind (a team where a bot was asked for, or the reverse) is told where it goes, and
+ * one that is too big is said to be too big, instead of both being called "not a KodeBots file".
+ */
+export async function readPicked(want: 'bot' | 'team', picked: { size: number; text(): Promise<string> }): Promise<{ file: Record<string, unknown> } | { problem: string }> {
+  const notOne = want === 'team' ? t('Este arquivo não é um time do KodeBots. Escolha um arquivo exportado em Bots → Times prontos.') : t('Este arquivo não é um bot do KodeBots. Escolha um arquivo exportado pela tela de um bot.');
+  if (picked.size > (want === 'team' ? MAX_TEAM_FILE : MAX_BOT_FILE)) {
+    return { problem: want === 'team' ? t('Este arquivo é grande demais para ser um time do KodeBots: um time salvo pelo KodeBots tem menos de 1 MB.') : t('Este arquivo é grande demais para ser um bot do KodeBots: um bot salvo pelo KodeBots tem menos de 400 KB.') };
+  }
+  let file: unknown;
+  try {
+    file = JSON.parse((await picked.text()).replace(/^\uFEFF/, ''));
+  } catch {
+    return { problem: notOne };
+  }
+  if (!file || typeof file !== 'object' || Array.isArray(file)) return { problem: notOne };
+  const kind = (file as { kodebots?: unknown }).kodebots;
+  if (want === 'team' && kind === 'bot') return { problem: t('Este arquivo é de um bot só. Feche esta janela e use "Importar um bot", na tela de Bots.') };
+  if (want === 'bot' && kind === 'team') return { problem: t('Este arquivo é de um time, não de um bot só. Para trazê-lo, use "Times prontos", na tela de Bots, e depois "Importar um time de um arquivo".') };
+  if (kind !== want) return { problem: notOne };
+  // A bot is shown on this screen before the server sees it: it needs at least a name to show.
+  if (want === 'bot' && !(file as { bot?: { name?: unknown } }).bot?.name) return { problem: notOne };
+  return { file: file as Record<string, unknown> };
+}
