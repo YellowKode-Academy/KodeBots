@@ -307,6 +307,20 @@ const dict: Dict = {
   "Aqui o KodeBots não foi aberto como aplicativo. Para fechar, feche a janela do terminal em que ele está rodando.": "Here KodeBots was not opened as an app. To close it, close the terminal window it is running in.",
   "Há bots trabalhando agora. Fechar o KodeBots interrompe o trabalho deles.": "Bots are working right now. Closing KodeBots interrupts their work.",
   "o KodeBots foi fechado pela tela (Ajustes → Computador)": "KodeBots was closed from the screen (Settings → Computer)",
+  // ready teams
+  "Este time foi exportado por uma versão mais nova do KodeBots. Atualize o KodeBots e tente de novo.": "This team was exported by a newer version of KodeBots. Update KodeBots and try again.",
+  "Este arquivo de time não tem nenhum bot.": "This team file has no bots.",
+  "Este arquivo tem bots ou rotinas demais para ser um time. O máximo é de {bots} bots e {routines} rotinas.": "This file has too many bots or routines to be a team. The most allowed is {bots} bots and {routines} routines.",
+  "Este arquivo não é um time do KodeBots. Escolha um arquivo exportado em Bots → Times prontos.": "This file is not a KodeBots team. Choose a file exported in Bots → Ready teams.",
+  "Esse time não está mais na galeria.": "This team is no longer in the gallery.",
+  "Com este time a empresa passaria de {n} bots, que é o máximo. Exclua os bots que você não usa e tente de novo.": "This team would take the company past {n} bots, which is the most allowed. Delete the bots that are not in use and try again.",
+  "a instalação do time \"{name}\" parou no meio. Bots que chegaram a ser criados: {bots}": "installing the team \"{name}\" stopped halfway. Bots that were created before it stopped: {bots}",
+  "**dono** instalou o time pronto \"{name}\". Bots criados, sem conexões e com a autonomia padrão: {bots}. Rotinas criadas, todas desligadas: {n}": "**owner** installed the ready team \"{name}\". Bots created, with no connections and the default autonomy: {bots}. Routines created, all turned off: {n}",
+  "**dono** importou o time \"{name}\" de um arquivo. Bots criados, sem conexões e com a autonomia padrão: {bots}. Rotinas criadas, todas desligadas: {n}": "**owner** imported the team \"{name}\" from a file. Bots created, with no connections and the default autonomy: {bots}. Routines created, all turned off: {n}",
+  "**dono** escolheu {bot}, do time \"{name}\", para coordenar a empresa": "**owner** chose {bot}, of the team \"{name}\", to coordinate the company",
+  "Dê um nome ao time antes de exportar.": "Give the team a name before exporting.",
+  "Escolha pelo menos um bot para o time.": "Choose at least one bot for the team.",
+  "Um time tem no máximo {n} bots. Desmarque alguns e tente de novo.": "A team has at most {n} bots. Untick some and try again.",
 };
 
 export default dict;

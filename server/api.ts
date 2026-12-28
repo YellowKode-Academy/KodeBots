@@ -23,6 +23,7 @@ import { cleanName, listNotes, notePath, readNote, writeNote } from './notes';
 import { asData, blockBody, cmdLine, dataRule, gate, realInside, runtimeLast, UnsafeArgument, visible } from './safe';
 import { bm25, collect, newer, overlap, recallAtK, routeModel } from './smart';
 import { dueSlot, MAX_ROUTINES, nextSlot, rescheduled, shapeRoutine, storedRoutine, type Routine, type RoutineLast } from './routines';
+import { galleryDir, oneLine, teamDesk, type BotPart } from './teams';
 import { buildSettings, BUILTIN_TOOLS, FLAG_KEYS, HOOK_EVENTS, ownFilesDeny, RECIPES, rulePath, type CustomHook, type McpPerm } from '../shared/build';
 
 const HOME = process.env.KODEBOTS_HOME || path.join(os.homedir(), '.kodebots');
@@ -1775,6 +1776,90 @@ async function serveFile(res: ServerResponse, root: string, rel: string) {
   res.end(data);
 }
 
+// ---------- a bot as a file, and a team of them ----------
+
+/**
+ * A bot as a file to hand to someone else: what it is and how it works. What belongs to this
+ * company stays here: memory, conversations, permissions, connections and credentials.
+ */
+async function botAsFile(id: string): Promise<Record<string, unknown> | null> {
+  const bot = await loadBot(id);
+  if (!bot) return null;
+  const mcps = await loadMcps();
+  const file = {
+    kodebots: 'bot',
+    version: 1,
+    bot: { name: bot.name, role: bot.role, color: bot.color, shape: bot.shape, model: bot.model, helpers: bot.helpers.map((hp) => ({ name: hp.name, description: hp.description, prompt: hp.prompt })) },
+    soul: await botSoul(id),
+    proofs: (await loadGolden(id)).cases.map((c) => ({ ask: c.ask, expect: c.expect })),
+    // Only the names, so the next owner knows what to connect. No address and no credential.
+    connections: bot.mcps.map((m) => mcps.find((x) => x.id === m)?.label ?? '').filter(Boolean),
+  };
+  // A credential someone typed into the instructions does not leave in the file.
+  return scrubDeep(file);
+}
+
+/**
+ * What a bot file says, cleaned, or null when it is not a bot file. Who the bot is comes from the
+ * file. What it may do does not: no id, no autonomy, no connection, no rule and no memory are read.
+ * A team file is read bot by bot through here.
+ */
+function readBotFile(raw: Record<string, unknown>): BotPart | null {
+  const from = asRecord(raw.bot);
+  // The name and the role go on one line of the screen and of the log.
+  const name = oneLine(from.name, 30);
+  if (raw.kodebots !== 'bot' || !name) return null;
+  const bot = cleanBot({ name, role: oneLine(from.role, 50), color: from.color, shape: from.shape, model: from.model, helpers: from.helpers }, '', []);
+  return {
+    name: bot.name,
+    role: bot.role,
+    color: bot.color,
+    shape: bot.shape,
+    model: bot.model,
+    helpers: bot.helpers.map((hp) => ({ name: hp.name, description: hp.description, prompt: hp.prompt })),
+    soul: typeof raw.soul === 'string' && raw.soul.trim() ? raw.soul.slice(0, 60_000) : '',
+    proofs: (Array.isArray(raw.proofs) ? raw.proofs : []).map(asRecord).map((c) => ({ ask: str(c.ask, 2000), expect: str(c.expect, 600) })).filter((c) => c.ask).slice(0, 12),
+    // A name tells the owner what to look for in Connections. An address is not a name: it would be an invitation to type it in.
+    connections: (Array.isArray(raw.connections) ? raw.connections : []).map((c) => oneLine(c, 40)).filter((c) => c && !/:\/\/|^www\./i.test(c)).slice(0, 12),
+  };
+}
+
+/**
+ * Creates the bot a file described, beside the ones that exist: an id nobody has, no connection
+ * and the default autonomy. `taken` are the ids in use.
+ */
+async function joinBot(part: BotPart, taken: string[]): Promise<BotRec> {
+  const plain = slug(part.name) || 'bot';
+  // Names Windows keeps for devices cannot be folders, and "empty" is the file of the runs that have no connection.
+  const base = /^(con|prn|aux|nul|com\d|lpt\d|empty)$/.test(plain) ? `bot-${plain}` : plain;
+  let newId = base;
+  // A folder or a record left behind under this id is not written over either.
+  for (let n = 2; taken.includes(newId) || (await exists(botDir(newId))) || (await exists(botFile(newId))); n++) newId = `${base}-${n}`;
+  const bot = cleanBot({ name: part.name, role: part.role, color: part.color, shape: part.shape, model: part.model, helpers: part.helpers }, newId, []);
+  await saveBot(bot, part.soul || soulTemplate(getLocale(), bot.name, bot.role, t('Descreva aqui o que este bot faz.')));
+  if (part.proofs.length) {
+    await fs.mkdir(path.dirname(goldenFile(newId)), { recursive: true });
+    await writeJson(goldenFile(newId), { cases: part.proofs.map((c) => ({ id: 'c' + randomUUID().slice(0, 8), ask: c.ask, expect: c.expect })), runs: [] });
+  }
+  return bot;
+}
+
+/** The team routes, working with the same bot-file code as the routes of a single bot. */
+const teams = teamDesk({
+  gallery: galleryDir(SERVER_DIR),
+  locale: async () => (await loadSettings()).locale,
+  readBot: readBotFile,
+  botFile: botAsFile,
+  join: joinBot,
+  bots: listBots,
+  boss: async () => (await loadSettings()).orchestrator,
+  setBoss: async (id) => writeJson(path.join(HOME, 'settings.json'), { ...(await loadSettings()), orchestrator: id }),
+  routines: loadRoutines,
+  saveRoutines,
+  diary,
+  scrub: scrubDeep,
+});
+
 // ---------- HTTP ----------
 
 function send(res: ServerResponse, status: number, body: unknown) {
@@ -2222,45 +2307,31 @@ async function answer(req: IncomingMessage, res: ServerResponse, url: URL, parts
     }
 
     case 'GET bots/:id/export': {
-      // A bot as a file to hand to someone else: what it is and how it works. What belongs to this
-      // company stays here: memory, conversations, permissions, connections and credentials.
-      const bot = await loadBot(id);
-      if (!bot) return send(res, 404, { error: t('bot não encontrado') });
-      const mcps = await loadMcps();
-      const file = {
-        kodebots: 'bot',
-        version: 1,
-        bot: { name: bot.name, role: bot.role, color: bot.color, shape: bot.shape, model: bot.model, helpers: bot.helpers.map((hp) => ({ name: hp.name, description: hp.description, prompt: hp.prompt })) },
-        soul: await botSoul(id),
-        proofs: (await loadGolden(id)).cases.map((c) => ({ ask: c.ask, expect: c.expect })),
-        // Only the names, so the next owner knows what to connect. No address and no credential.
-        connections: bot.mcps.map((m) => mcps.find((x) => x.id === m)?.label ?? '').filter(Boolean),
-      };
-      // A credential someone typed into the instructions does not leave in the file.
-      return send(res, 200, scrubDeep(file));
+      const file = await botAsFile(id);
+      if (!file) return send(res, 404, { error: t('bot não encontrado') });
+      return send(res, 200, file);
     }
 
     case 'POST bot-import': {
       const body = await readBody(req);
       const raw = asRecord(body.file);
-      const from = asRecord(raw.bot);
-      if (raw.kodebots !== 'bot' || !str(from.name, 30)) return send(res, 400, { error: t('Este arquivo não é um bot do KodeBots. Escolha um arquivo exportado pela tela de um bot.') });
+      const part = readBotFile(raw);
+      if (!part) return send(res, 400, { error: t('Este arquivo não é um bot do KodeBots. Escolha um arquivo exportado pela tela de um bot.') });
       if (Number(raw.version) > 1) return send(res, 400, { error: t('Este bot foi exportado por uma versão mais nova do KodeBots. Atualize o KodeBots e tente de novo.') });
-      const existing = (await listBots()).map((b) => b.id);
-      const base = slug(str(from.name, 30)) || 'bot';
-      let newId = base;
-      for (let n = 2; existing.includes(newId); n++) newId = `${base}-${n}`;
-      // Who it is comes from the file. What it may do does not: no autonomy, no connection, no rule.
-      const bot = cleanBot({ name: from.name, role: from.role, color: from.color, shape: from.shape, model: from.model, helpers: from.helpers }, newId, []);
-      const soul = typeof raw.soul === 'string' && raw.soul.trim() ? raw.soul.slice(0, 60_000) : soulTemplate(getLocale(), bot.name, bot.role, t('Descreva aqui o que este bot faz.'));
-      await saveBot(bot, soul);
-      const cases = (Array.isArray(raw.proofs) ? raw.proofs : []).map(asRecord).map((c) => ({ id: 'c' + randomUUID().slice(0, 8), ask: str(c.ask, 2000), expect: str(c.expect, 600) })).filter((c) => c.ask).slice(0, 12);
-      if (cases.length) {
-        await fs.mkdir(path.dirname(goldenFile(newId)), { recursive: true });
-        await writeJson(goldenFile(newId), { cases, runs: [] });
-      }
+      const bot = await joinBot(part, (await listBots()).map((b) => b.id));
       await diary(t('**dono** importou o bot {name} de um arquivo', { name: bot.name }));
       return send(res, 200, bot);
+    }
+
+    // ----- ready teams: several bots and their routines as one file -----
+
+    case 'GET teams':
+    case 'GET teams/:id':
+    case 'POST team-check':
+    case 'POST team-import':
+    case 'POST team-export': {
+      const out = await teams.answer(route, id, req.method === 'GET' ? {} : await readBody(req));
+      return send(res, out.status, out.body);
     }
 
     case 'PUT bots/:id': {

@@ -3,6 +3,7 @@ import { makeDef, mountAvatar } from './bot';
 import { HELPER_PRESETS, MODE_INFO, MODELS } from './catalog';
 import { h, leave, toast } from './dom';
 import { localeTag, sourceOf, t } from './i18n';
+import { openTeams } from './pages-teams';
 import { proofsTab } from './proofs';
 
 export interface Ctx {
@@ -251,7 +252,7 @@ export function botsPage(ctx: Ctx): HTMLElement {
     pageHead(
       t('Bots'),
       t('Os funcionários da sua empresa. Clique em um para ajustar o que ele faz, o que pode usar e quem o ajuda.'),
-      h('div.row', picker, h('button', { type: 'button', title: t('Traz um bot que alguém compartilhou com você como arquivo.'), onclick: () => picker.click() }, t('📥 Importar um bot')), h('button.primary', { onclick: () => ctx.go('new') }, t('+ Novo bot'))),
+      h('div.row', picker, h('button', { type: 'button', title: t('Uma equipe montada para o seu tipo de negócio. Aqui você também importa e exporta um time em arquivo.'), onclick: () => openTeams(ctx) }, t('👥 Times prontos')), h('button', { type: 'button', title: t('Traz um bot que alguém compartilhou com você como arquivo.'), onclick: () => picker.click() }, t('📥 Importar um bot')), h('button.primary', { onclick: () => ctx.go('new') }, t('+ Novo bot'))),
     ),
     incoming,
     settings.orchestrator

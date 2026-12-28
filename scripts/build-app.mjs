@@ -1,6 +1,6 @@
 // Builds KodeBots as an app: the screens (dist/), the local server in one file
 // (dist/server/standalone.js) and, beside it, the files the server hands to other programs
-// (automation scripts, starter skills, the local studio). After this, `node bin/kodebots.mjs`
+// (automation scripts, starter skills, the local studio, the ready teams). After this, `node bin/kodebots.mjs`
 // runs with nothing but Node.
 import { cp, rm } from 'node:fs/promises';
 import path from 'node:path';
@@ -21,4 +21,8 @@ for (const dir of ['hooks', 'skills', 'local']) {
   await rm(path.join(out, dir), { recursive: true, force: true });
   await cp(path.join(root, 'server', dir), path.join(out, dir), { recursive: true });
 }
+// The gallery of ready teams lives at the root of the repository, where people contribute to it.
+// The built server looks for it beside itself, like the starter skills.
+await rm(path.join(out, 'teams'), { recursive: true, force: true });
+await cp(path.join(root, 'teams'), path.join(out, 'teams'), { recursive: true });
 console.log('KodeBots app built in dist/. Start it with: node bin/kodebots.mjs');

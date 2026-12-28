@@ -307,6 +307,20 @@ const dict: Dict = {
   "Aqui o KodeBots não foi aberto como aplicativo. Para fechar, feche a janela do terminal em que ele está rodando.": "Aquí KodeBots no fue abierto como aplicación. Para cerrarlo, cierra la ventana de la terminal en la que está funcionando.",
   "Há bots trabalhando agora. Fechar o KodeBots interrompe o trabalho deles.": "Hay bots trabajando ahora. Cerrar KodeBots interrumpe su trabajo.",
   "o KodeBots foi fechado pela tela (Ajustes → Computador)": "KodeBots fue cerrado desde la pantalla (Ajustes → Computadora)",
+  // ready teams
+  "Este time foi exportado por uma versão mais nova do KodeBots. Atualize o KodeBots e tente de novo.": "Este equipo fue exportado por una versión más nueva de KodeBots. Actualiza KodeBots e inténtalo de nuevo.",
+  "Este arquivo de time não tem nenhum bot.": "Este archivo de equipo no tiene ningún bot.",
+  "Este arquivo tem bots ou rotinas demais para ser um time. O máximo é de {bots} bots e {routines} rotinas.": "Este archivo tiene demasiados bots o rutinas para ser un equipo. El máximo es de {bots} bots y {routines} rutinas.",
+  "Este arquivo não é um time do KodeBots. Escolha um arquivo exportado em Bots → Times prontos.": "Este archivo no es un equipo de KodeBots. Elige un archivo exportado en Bots → Equipos listos.",
+  "Esse time não está mais na galeria.": "Ese equipo ya no está en la galería.",
+  "Com este time a empresa passaria de {n} bots, que é o máximo. Exclua os bots que você não usa e tente de novo.": "Con este equipo la empresa pasaría de {n} bots, que es el máximo. Elimina los bots que no usas e inténtalo de nuevo.",
+  "a instalação do time \"{name}\" parou no meio. Bots que chegaram a ser criados: {bots}": "la instalación del equipo \"{name}\" se detuvo a la mitad. Bots que llegaron a crearse: {bots}",
+  "**dono** instalou o time pronto \"{name}\". Bots criados, sem conexões e com a autonomia padrão: {bots}. Rotinas criadas, todas desligadas: {n}": "**dueño** instaló el equipo listo \"{name}\". Bots creados, sin conexiones y con la autonomía predeterminada: {bots}. Rutinas creadas, todas apagadas: {n}",
+  "**dono** importou o time \"{name}\" de um arquivo. Bots criados, sem conexões e com a autonomia padrão: {bots}. Rotinas criadas, todas desligadas: {n}": "**dueño** importó el equipo \"{name}\" desde un archivo. Bots creados, sin conexiones y con la autonomía predeterminada: {bots}. Rutinas creadas, todas apagadas: {n}",
+  "**dono** escolheu {bot}, do time \"{name}\", para coordenar a empresa": "**dueño** eligió a {bot}, del equipo \"{name}\", para coordinar la empresa",
+  "Dê um nome ao time antes de exportar.": "Ponle un nombre al equipo antes de exportar.",
+  "Escolha pelo menos um bot para o time.": "Elige al menos un bot para el equipo.",
+  "Um time tem no máximo {n} bots. Desmarque alguns e tente de novo.": "Un equipo tiene como máximo {n} bots. Desmarca algunos e inténtalo de nuevo.",
 };
 
 export default dict;

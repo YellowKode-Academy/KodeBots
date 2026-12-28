@@ -401,7 +401,7 @@ export type RunEvent =
   | { t: 'done'; bot: string; ok: boolean; result: string; tokens: number; denials: number }
   | { t: 'error'; message: string };
 
-async function call<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+export async function call<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   const res = await fetch(`/api/${path}`, {
     method,
     headers: body ? { 'Content-Type': 'application/json' } : undefined,
