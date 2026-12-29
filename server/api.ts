@@ -3939,6 +3939,12 @@ async function runBot(ctx: RunCtx, bot: BotRec, prompt: string, session: { id: s
     return made;
   });
   if (session) args.push(session.resume ? '--resume' : '--session-id', session.id);
+  // Stopped while the folder was being prepared: a program started now would have nobody to stop
+  // it, and would work to its own end with the owner thinking it had stopped.
+  if (ctx.stopped()) {
+    await leaveRun(bot.id);
+    return { ok: false, result: t('Interrompido.'), tokens: 0, denials: 0 };
+  }
   let child: ChildProcess;
   try {
     child = spawnClaude(ctx.claudePath, args, dir, prompt);
@@ -4064,9 +4070,15 @@ function parseDelegation(text: string, bots: BotRec[], self: string) {
 const busyBots = new Set<string>();
 const MAX_PARALLEL = 6;
 let activeRuns = 0;
+/**
+ * Waits for a colleague to be free and takes it. False when the run was stopped meanwhile: the
+ * colleague was not taken, so it is not given the task, nor freed from the one it may be doing.
+ */
 async function reserve(id: string, stopped: () => boolean) {
   while (busyBots.has(id) && !stopped()) await new Promise((r) => setTimeout(r, 400));
+  if (stopped()) return false;
   busyBots.add(id);
+  return true;
 }
 
 /** Runs one task, alone or through the orchestrator's team, and streams events as NDJSON. */
@@ -4172,6 +4184,8 @@ async function run(req: IncomingMessage, res: ServerResponse) {
       c.emit('stopped');
     }
   });
+  // Whoever asked may have hung up while the run was being set up, before anything listened for it: that is a stop too.
+  if (res.destroyed || req.socket.destroyed) stopped = true;
 
   const emit: Emit = (raw) => {
     // A credential a bot happened to print never reaches the screen or the history.
@@ -4224,7 +4238,7 @@ async function run(req: IncomingMessage, res: ServerResponse) {
       const reports = await Promise.all(
         plan.map(async ({ bot: mate, task: sub }) => {
           emit({ t: 'handoff', from: bot.id, to: mate.id, task: sub });
-          await reserve(mate.id, () => stopped);
+          if (!(await reserve(mate.id, () => stopped))) return '';
           const r = await runWithClones(ctx, mate, `${t('{name}, o orquestrador da empresa, te passou esta tarefa:', { name: bot.name })}\n\n${sub}${projectNote}\n\n${project ? t('[Só se a tarefa pedir um arquivo: salve na sua própria pasta ou na pasta do projeto e diga o caminho completo na resposta.]') : t('[Só se a tarefa pedir um arquivo: salve na sua própria pasta e diga o caminho completo na resposta.]')}`, null, []);
           busyBots.delete(mate.id);
           turn.tokens += r.tokens;

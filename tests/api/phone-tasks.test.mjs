@@ -4,6 +4,7 @@
 // turns it on at the computer.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { assertClientError, boot, skipStarterSkills, until } from '../helpers/api/harness.mjs';
@@ -653,21 +654,48 @@ describe('a task that needs the owner', () => {
     assert.ok(!p.result.includes('ajuda') && !p.result.includes('motivo'), 'the block of the protocol is not shown');
   });
 
-  test('a task the owner stopped at the computer is over', async () => {
-    app.fake.script([{ match: 'stopped halfway', text: 'never', delayMs: 4000 }]);
-    const { json } = await ask(url, 'lupa', 'This is stopped halfway');
+  test('a task the owner stopped at the computer is over, whenever the stop arrives: the program does not go on to its own end', async () => {
+    // The fake would take far longer than anything below waits: a task that ends in time ended because of the stop.
+    const LONG = 45_000;
+    app.fake.script([{ match: 'stopped halfway', text: 'never', delayMs: LONG }]);
+    // As early as a window can stop it (the run was only set up), when the program has just started, and in the middle of the work.
+    for (const moment of ['session', 'start', 'init']) {
+      const { json } = await ask(url, 'lupa', `This is stopped halfway (${moment})`);
+      await claim(json.id);
+      const controller = new AbortController();
+      const at = Date.now();
+      await app.run({ bot: 'lupa', task: 'x', phoneTask: json.id }, { signal: controller.signal, onEvent: (ev) => ev.t === moment && controller.abort() });
+      const p = await until(async () => {
+        const now = await one(url, json.id);
+        return now.state === 'working' ? null : now;
+      }, 25_000, `the task stopped at "${moment}" to end`);
+      assert.deepEqual([p.state, p.result], ['failed', 'The task was stopped on the computer before it finished.'], moment);
+      assert.ok(Date.now() - at < LONG, `${moment}: ended by the stop, not by the program`);
+      await until(async () => !(await app.state()).busy.includes('lupa'), 25_000, 'the bot to be free');
+    }
+  });
+
+  test('the window hung up the moment it started a task from the phone: the task ends as stopped and no program runs', async () => {
+    app.fake.script([{ match: 'hung up', text: 'I ran to the end.', delayMs: 3000 }]);
+    const { json } = await ask(url, 'tinta', 'A task whose window hung up');
     await claim(json.id);
-    const controller = new AbortController();
-    const running = app.run({ bot: 'lupa', task: 'x', phoneTask: json.id }, { signal: controller.signal });
-    await until(async () => (await app.state()).busy.includes('lupa'), 8000, 'the bot to start');
-    controller.abort();
-    await running;
+    const text = JSON.stringify({ bot: 'tinta', task: 'x', phoneTask: json.id });
+    const u = new URL(app.url);
+    await new Promise((resolve) => {
+      const req = http.request({ host: u.hostname, port: u.port, method: 'POST', path: '/api/run', headers: { Origin: app.url, 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(text) } });
+      req.on('error', () => undefined);
+      // The request leaves whole, and the connection closes behind it: the stop is there before the run is set up.
+      req.end(text, () => {
+        req.destroy();
+        resolve();
+      });
+    });
     const p = await until(async () => {
       const now = await one(url, json.id);
       return now.state === 'working' ? null : now;
-      // A stop that arrives before the program started lets it run to its own end: a few seconds more on a busy computer.
-    }, 20_000, 'the task to end');
+    }, 25_000, 'the task to end');
     assert.deepEqual([p.state, p.result], ['failed', 'The task was stopped on the computer before it finished.']);
+    assert.equal(app.fake.calls().filter((c) => c.stdin.includes('hung up')).length, 0, 'no program was started for it');
   });
 });
 
