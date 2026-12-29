@@ -66,10 +66,10 @@ const refsOf = (html) => [...html.matchAll(/\b(?:src|href)="([^"]*)"/g)].map((m)
 const urlsOf = (css) => [...css.matchAll(/url\(\s*['"]?([^'")]+)['"]?\s*\)/g)].map((m) => m[1]);
 
 describe('the folder that is built', () => {
-  test('one page, one script, one style sheet and one font, in a light folder', () => {
+  test('one page, one script, one style sheet, one font and the licence of the font, in a light folder', () => {
     assert.ok(files.includes('index.html'));
     const kinds = files.map((f) => path.extname(f)).sort();
-    assert.deepEqual(kinds, ['.css', '.html', '.js', '.woff2'], files.join(', '));
+    assert.deepEqual(kinds, ['.css', '.html', '.js', '.txt', '.woff2'], files.join(', '));
     const bytes = files.reduce((n, f) => n + statSync(path.join(out, f)).size, 0);
     assert.ok(bytes < 160 * 1024, `${Math.round(bytes / 1024)} KB`);
     // No picture and no sound file: the game draws and plays everything itself.
@@ -85,6 +85,55 @@ describe('the folder that is built', () => {
       assert.ok(files.includes(ref.slice(2)), `${ref} is in the folder`);
     }
     assert.ok(!/<base\b/i.test(read('index.html')));
+  });
+
+  test('the licence of the typeface travels beside it, whole', () => {
+    // The Open Font License asks for its text to go wherever the font goes.
+    const font = files.find((f) => f.endsWith('.woff2'));
+    const licence = files.find((f) => f.endsWith('.txt'));
+    assert.equal(path.dirname(licence), path.dirname(font), 'in the same folder as the font');
+    assert.match(path.basename(licence), /nunito/i, 'and its name says whose it is');
+    const text = read(licence);
+    assert.equal(text, readFileSync(path.join(ROOT, 'node_modules', '@fontsource-variable', 'nunito', 'LICENSE'), 'utf8'), 'the text that came with the font, untouched');
+    assert.match(text, /Copyright 2014 The Nunito Project Authors/);
+    assert.match(text, /SIL OPEN FONT LICENSE Version 1\.1/);
+    assert.ok(text.length > 4000, 'the whole licence, not a line about it');
+  });
+
+  test('the repository names what it ships that is not its own, with the licence', () => {
+    const notices = readFileSync(path.join(ROOT, 'THIRD-PARTY-NOTICES.md'), 'utf8');
+    const flat = (s) => s.replace(/\s+/g, ' ').trim();
+    assert.match(notices, /Nunito/);
+    assert.match(notices, /@fontsource-variable\/nunito/);
+    assert.match(notices, /OFL-1\.1|Open Font License/);
+    assert.ok(notices.includes('dist/assets') && notices.includes('dist/game/assets'), 'where it goes: the app and the game');
+    assert.ok(flat(notices).includes(flat(readFileSync(path.join(ROOT, 'node_modules', '@fontsource-variable', 'nunito', 'LICENSE'), 'utf8'))), 'with the licence text of the version installed');
+    // The font is the only thing of somebody else in what the browser gets: the app and the game have no other package at run time.
+    const pkg = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+    const shipped = Object.keys({ ...pkg.dependencies }).filter((name) => /font/i.test(name));
+    assert.deepEqual(shipped, ['@fontsource-variable/nunito'], 'a new typeface needs its own entry in THIRD-PARTY-NOTICES.md');
+  });
+
+  test('opened without its script the page says why, in one line with the way out', () => {
+    const html = read('index.html');
+    const boot = /<p id="boot"[^>]*>([\s\S]*?)<\/p>/.exec(html);
+    assert.ok(boot, 'the line is in the built page');
+    assert.match(boot[1], /web address/);
+    assert.ok(boot[1].includes(`href="${PROJECT}"`));
+    // The line is plain page, not something the script writes; the script is a module, which a
+    // browser runs only after reading the whole page (and refuses to run from a file).
+    const scripts = [...html.matchAll(/<script\b[^>]*>/g)].map((m) => m[0]);
+    assert.equal(scripts.length, 1);
+    assert.match(scripts[0], /type="module"/);
+    // It waits a moment before showing, in the style sheet and not in the script, and the script takes it away.
+    const css = read(files.find((f) => f.endsWith('.css')));
+    assert.match(css, /#boot\{[^}]*visibility:hidden[^}]*animation:[^;}]*2s[^;}]*forwards/);
+    assert.ok(read(files.find((f) => f.endsWith('.js'))).includes('boot'), 'the script knows the line');
+    // And the builder does not promise what a browser will not do.
+    const builder = readFileSync(path.join(ROOT, 'scripts', 'build-game.mjs'), 'utf8');
+    const said = /console\.log\(`([^`]*)`\)/.exec(builder)[1];
+    assert.match(said, /web server/);
+    assert.match(said, /does not run opened as a file/);
   });
 
   test('the style sheet points only at the font beside it', () => {
@@ -163,7 +212,7 @@ describe('inside the KodeBots app', () => {
     assert.equal(page.headers['x-content-type-options'], 'nosniff');
     const html = page.body.toString('utf8');
     assert.ok(html.includes('id="field"') && !html.includes('THE-APP'));
-    const want = { '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2' };
+    const want = { '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
     for (const f of files.filter((x) => x !== 'index.html')) {
       const res = await get(`${app.url}/game/${f}`);
       assert.equal(res.status, 200, f);
@@ -171,6 +220,22 @@ describe('inside the KodeBots app', () => {
       assert.equal(res.headers['cache-control'], 'public, max-age=31536000, immutable', `${f}: named by its content, kept by the browser`);
       assert.deepEqual(res.body, readFileSync(path.join(out, f)), f);
     }
+  });
+
+  test('the address of the folder opens the game too, with or without the final bar', async () => {
+    const page = await get(`${app.url}/game/?lang=es`);
+    assert.equal(page.status, 200);
+    assert.deepEqual(page.body, readFileSync(path.join(out, 'index.html')), 'the game page, not the Office');
+    assert.equal(page.headers['cache-control'], 'no-store');
+    // From "/game" the page's "./assets/…" would be the app's files: the browser is sent to "/game/".
+    const bare = await get(`${app.url}/game?lang=es`);
+    assert.deepEqual([bare.status, bare.headers.location, bare.body.length], [302, '/game/?lang=es', 0]);
+    // And from there every file the page asks for is the game's.
+    for (const ref of refsOf(page.body.toString('utf8')).filter((r) => r.startsWith('./'))) {
+      const res = await get(new URL(ref, `${app.url}/game/`).href);
+      assert.deepEqual([res.status, res.body.equals(readFileSync(path.join(out, ref.slice(2))))], [200, true], ref);
+    }
+    assert.ok((await get(`${app.url}/`)).body.toString('utf8').includes('THE-APP'), 'the Office is still the first page');
   });
 
   test('the game being there opens nothing else: the server’s own files stay closed', async () => {
