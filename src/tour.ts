@@ -55,7 +55,7 @@ const steps = (): Step[] => [
     place: 'left',
     title: t('Atividade e aprovações'),
     text: t('Aqui aparece, em linguagem simples, o que cada bot está fazendo. Quando um bot precisa de permissão ou da sua ajuda, o pedido aparece aqui e ele espera.'),
-    tip: t('Nada irreversível acontece sem a sua aprovação.'),
+    tip: t('As proteções bloqueiam os comandos perigosos mais conhecidos. Mesmo assim, confira o que for importante.'),
   },
   {
     view: 'office',

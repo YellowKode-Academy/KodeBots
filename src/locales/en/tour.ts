@@ -25,7 +25,7 @@ const dict: Dict = {
   'Atividade e aprovações': 'Activity and approvals',
   'Aqui aparece, em linguagem simples, o que cada bot está fazendo. Quando um bot precisa de permissão ou da sua ajuda, o pedido aparece aqui e ele espera.':
     'This is where you see, in plain language, what each bot is doing. When a bot needs permission or your help, the request shows up here and the bot waits.',
-  'Nada irreversível acontece sem a sua aprovação.': 'Nothing that cannot be undone happens without your approval.',
+  'As proteções bloqueiam os comandos perigosos mais conhecidos. Mesmo assim, confira o que for importante.': 'The protections block the best-known dangerous commands. Even so, check anything important.',
 
   'Avisos, Claude Code e limite do dia': "Notifications, Claude Code and today's limit",
   'O sino guarda os avisos. O indicador mostra se o Claude Code está pronto. A barra mostra quanto do limite de hoje já foi usado.':
