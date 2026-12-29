@@ -3,6 +3,8 @@ import { makeDef, mountAvatar } from './bot';
 import { HELPER_PRESETS, MODE_INFO, MODELS } from './catalog';
 import { h, leave, toast } from './dom';
 import { localeTag, sourceOf, t } from './i18n';
+import { openTeams } from './pages-teams';
+import { hiddenNote, readable, readPicked } from './teams-logic';
 import { proofsTab } from './proofs';
 
 export interface Ctx {
@@ -203,13 +205,15 @@ export function botsPage(ctx: Ctx): HTMLElement {
   const picker = h('input', { type: 'file', accept: '.json,application/json', hidden: true });
   const preview = (file: BotFile) => {
     const bot = file.bot;
+    // The text as it will be stored: what cannot be seen is taken out before the owner reads.
+    const clean = readable(file);
     const join = h('button.primary', { type: 'button' }, t('Importar este bot'));
     join.onclick = async () => {
       join.disabled = true;
       try {
         const made = await api.importBot(file);
         await ctx.reload();
-        toast(t('{name} entrou para a empresa', { name: made.name }));
+        toast(made.hidden ? `${t('{name} entrou para a empresa', { name: made.name })}. ${hiddenNote(made.hidden)}` : t('{name} entrou para a empresa', { name: made.name }));
         ctx.go('bot', made.id);
       } catch (e) {
         toast(errorText(e), 'error');
@@ -222,7 +226,8 @@ export function botsPage(ctx: Ctx): HTMLElement {
         h('h3', t('Importar o bot {name}?', { name: String(bot.name ?? '').slice(0, 30) })),
         h('p.muted', String(bot.role ?? '').slice(0, 50)),
         h('p', t('Leia as instruções antes de importar: é este texto que diz ao bot como agir. Ele entra sem nenhuma conexão e com a autonomia padrão da empresa; você libera o resto depois.')),
-        h('pre.preview', String(file.soul ?? '').slice(0, 60_000) || t('(sem instruções no arquivo)')),
+        clean.hidden ? h('p.tip', hiddenNote(clean.hidden)) : null,
+        h('pre.preview', clean.soul || t('(sem instruções no arquivo)')),
         Array.isArray(bot.helpers) && bot.helpers.length ? h('p.muted', t('Ajudantes que vêm junto: {list}', { list: bot.helpers.map((x) => String(x?.name ?? '')).join(', ').slice(0, 300) })) : null,
         Array.isArray(file.proofs) && file.proofs.length ? h('p.muted', t('Provas que vêm junto: {n}', { n: file.proofs.length })) : null,
         Array.isArray(file.connections) && file.connections.length ? h('p.muted', t('Onde ele foi criado, este bot usava estas conexões: {list}. Elas não vêm no arquivo.', { list: file.connections.map(String).join(', ').slice(0, 300) })) : null,
@@ -235,15 +240,10 @@ export function botsPage(ctx: Ctx): HTMLElement {
     const chosen = picker.files?.[0];
     picker.value = '';
     if (!chosen) return;
-    try {
-      // A bot file is small: something far bigger is not one.
-      if (chosen.size > 400_000) throw new Error('size');
-      const file = JSON.parse(await chosen.text()) as BotFile;
-      if (!file || file.kodebots !== 'bot' || !file.bot?.name) throw new Error('shape');
-      preview(file);
-    } catch {
-      toast(t('Este arquivo não é um bot do KodeBots. Escolha um arquivo exportado pela tela de um bot.'), 'error');
-    }
+    // A team picked here, or a file that is too big, is told what it is instead of "not a bot".
+    const read = await readPicked('bot', chosen);
+    if ('problem' in read) return toast(read.problem, 'error');
+    preview(read.file as unknown as BotFile);
   };
 
   return h(
@@ -251,7 +251,7 @@ export function botsPage(ctx: Ctx): HTMLElement {
     pageHead(
       t('Bots'),
       t('Os funcionários da sua empresa. Clique em um para ajustar o que ele faz, o que pode usar e quem o ajuda.'),
-      h('div.row', picker, h('button', { type: 'button', title: t('Traz um bot que alguém compartilhou com você como arquivo.'), onclick: () => picker.click() }, t('📥 Importar um bot')), h('button.primary', { onclick: () => ctx.go('new') }, t('+ Novo bot'))),
+      h('div.row', picker, h('button', { type: 'button', title: t('Uma equipe montada para o seu tipo de negócio. Aqui você também importa e exporta um time em arquivo.'), onclick: () => openTeams(ctx) }, t('👥 Times prontos')), h('button', { type: 'button', title: t('Traz um bot que alguém compartilhou com você como arquivo.'), onclick: () => picker.click() }, t('📥 Importar um bot')), h('button.primary', { onclick: () => ctx.go('new') }, t('+ Novo bot'))),
     ),
     incoming,
     settings.orchestrator
@@ -587,6 +587,9 @@ export async function editBot(ctx: Ctx, id: string | null, draft: Draft | null) 
           title: t('Salva este bot em um arquivo para você compartilhar. Vão as instruções, os ajudantes e as provas. Não vão a memória, as conversas, as permissões, as conexões nem as credenciais.'),
           onclick: async () => {
             try {
+              // Where a credential seems to be is shown before the file exists, never the value.
+              const { places } = await api.exportBotPlaces(id);
+              if (places.length && !confirm(t('Parece haver uma senha, uma chave ou outra credencial neste bot ({places}). Quem receber o arquivo vai poder ler. Salvar o arquivo assim mesmo?', { places: places.join('; ') }))) return;
               const file = await api.exportBot(id);
               const link = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' })), download: `${id}.kodebot.json` });
               document.body.append(link);

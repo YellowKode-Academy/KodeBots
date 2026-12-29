@@ -9,7 +9,8 @@ import tour from './es/tour';
 import extras from './es/extras';
 import routines from './es/routines';
 import phone from './es/phone';
+import teams from './es/teams';
 
-const all: Dict = { ...shell, ...bots, ...settings, ...work, ...connections, ...modes, ...tour, ...extras, ...routines, ...phone, };
+const all: Dict = { ...shell, ...bots, ...settings, ...work, ...connections, ...modes, ...tour, ...extras, ...routines, ...phone, ...teams, };
 
 export default all;

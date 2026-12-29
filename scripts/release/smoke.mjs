@@ -151,6 +151,9 @@ export async function smoke(appDir, { anyRuntime = false, log = () => undefined 
       must(tools.find((tool) => tool.id === 'uvx')?.found === true, "opened by its icon, the app also finds the tools in the owner's own folder");
     }
     must(state.canClose === true, 'the screens can close the app');
+    // The gallery of ready teams ships inside the package: it is never fetched from anywhere.
+    const teams = await fetch(`${url}/api/teams`).then((r) => r.json(), () => null);
+    must(Array.isArray(teams) && teams.length >= 6 && teams.every((team) => team.bots?.length >= 4), 'the ready teams came in the package');
 
     // A second click on the icon: the same app, not another one.
     const second = await click();
