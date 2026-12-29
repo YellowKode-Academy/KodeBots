@@ -1,6 +1,7 @@
 // First import: the language must be known before any other file builds its texts.
 import { applyStatic, getLocale, sourceOf, storeLocale, t } from './i18n';
 import { pickForWindow } from '../shared/phone-pick';
+import { cardWords } from './phone-words';
 import { openModes } from './modes';
 import { openTeams, stillStarting } from './pages-teams';
 import { maybeStartTour, startTour } from './tour';
@@ -524,7 +525,7 @@ async function syncRequests() {
           id: r.id,
           who: def.name,
           color: def.color,
-          kicker: r.kind === 'help' ? t('{name} precisa de você', { name: def.name }) : t('{name} precisa da sua aprovação', { name: def.name }),
+          ...cardWords(r, def.name),
           title: r.title,
           detail: r.detail,
           yes: r.yes,
@@ -641,6 +642,8 @@ async function delegate(id: string, task: string, opts: JobOpts = {}): Promise<b
       // The last thing the bot said is usually the answer itself: keep only the final card.
       const same = (a: string, b: string) => short(a) === short(b) || (short(b).length > 40 && short(a).endsWith(short(b)));
       if (lastSay && ev.result && same(ev.result, lastSay.text)) lastSay.node?.remove();
+      // What a clone was refused is told only here: its own end is not sent to the screen.
+      for (const d of ev.denied ?? []) denied.add(d);
       ui.log(lead.def, ev.result || t('(sem texto de resposta)'), { kind: ev.ok ? 'result' : 'denied', tokens: ev.tokens, long: true, answer: ev.ok });
       success = ev.ok;
       if (ev.denials) ui.log(null, ev.denials === 1 ? t('Uma ação foi recusada pelas permissões. Veja o pedido de acesso acima, ou ajuste em Ajustes → Permissões.') : t('{n} ações foram recusadas pelas permissões. Veja o pedido de acesso acima, ou ajuste em Ajustes → Permissões.', { n: ev.denials }), { kind: 'denied' });

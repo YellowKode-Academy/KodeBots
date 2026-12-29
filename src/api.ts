@@ -227,6 +227,10 @@ export interface OwnerRequest {
   what: string;
   label: string;
   resumes: { session: string; taskId: string }[];
+  /** An access that is answered only at the computer. */
+  computer?: boolean;
+  /** Only on a request raised by a task from the phone: that task as it was asked there. */
+  asked?: string;
 }
 
 /** A task asked from the phone, as the window that runs it needs it. */
@@ -409,7 +413,7 @@ export type RunEvent =
   | { t: 'recall'; bot: string; sources: string[] }
   | { t: 'judged'; bot: string; ok: boolean; why: string }
   | { t: 'note'; text: string }
-  | { t: 'done'; bot: string; ok: boolean; result: string; tokens: number; denials: number }
+  | { t: 'done'; bot: string; ok: boolean; result: string; tokens: number; denials: number; denied?: string[] }
   | { t: 'error'; message: string };
 
 export async function call<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {

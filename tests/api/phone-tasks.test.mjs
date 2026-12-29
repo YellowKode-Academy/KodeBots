@@ -4,6 +4,7 @@
 // turns it on at the computer.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { assertClientError, boot, skipStarterSkills, until } from '../helpers/api/harness.mjs';
@@ -56,6 +57,16 @@ async function carryOut(req, sessionId, text = 'Access released. Go on from wher
 }
 const openRequests = async () => (await app.call('GET', 'requests')).json.filter((r) => !r.answer);
 const onPhone = async (url) => (await (await get(`${url}/list`)).json()).map((r) => r.id);
+const MIN = 60_000;
+/** The line as it is on disk, and a way to change one task in it: the file is the clock of the line. */
+const onDisk = () => JSON.parse(readFileSync(file(), 'utf8'));
+function change(id, how) {
+  const list = onDisk();
+  how(list.find((p) => p.id === id));
+  writeFileSync(file(), `${JSON.stringify(list, null, 2)}\n`, 'utf8');
+}
+/** Makes a task look as if it had stopped that long ago. */
+const aged = (id, ms) => change(id, (p) => (p.ended -= ms));
 
 describe('the switch', () => {
   test('sending tasks is off until the owner turns it on, even with approval on', async () => {
@@ -135,7 +146,8 @@ describe('asking from the phone', () => {
 
   test('the phone sees the bots it may ask, the orchestrator first, and nothing else about them', async () => {
     const v = await view(url);
-    assert.deepEqual(Object.keys(v).sort(), ['bots', 'max', 'open', 'tasks']);
+    assert.deepEqual(Object.keys(v).sort(), ['atComputer', 'bots', 'max', 'open', 'tasks']);
+    assert.equal(v.atComputer, 0);
     assert.equal(v.bots[0].id, 'maestro');
     assert.deepEqual(v.bots.map((b) => b.id).sort(), (await app.state()).bots.map((b) => b.id).sort());
     for (const b of v.bots) assert.deepEqual(Object.keys(b).sort(), ['id', 'name', 'role'], 'no permissions, no connections, no model');
@@ -540,7 +552,7 @@ describe('a task that needs the owner', () => {
     assert.equal(req.computer, true);
     assert.deepEqual(await onPhone(url), []);
     assert.equal((await app.call('POST', `requests/${req.id}`, { yes: true })).status, 200);
-    assert.equal((await one(url, id)).state, 'needs', 'until the computer picks the work up again');
+    assert.deepEqual([(await one(url, id)).state, (await one(url, id)).needs], ['needs', 'answered'], 'until the computer picks the work up again, and the phone no longer says "answer it"');
     const more = await carryOut(req, run.sessionId, 'Access released to "Search the web". Go on from where you stopped.');
     assert.equal(more.sessionId, run.sessionId);
     assert.ok(app.fake.calls().at(-1).stdin.startsWith('Access released'), 'the continuation is the computer\'s own text, as before');
@@ -625,7 +637,7 @@ describe('a task that needs the owner', () => {
   test('no more tasks are accepted while many wait for the owner\'s answer', async () => {
     url = await fresh();
     const now = Date.now();
-    const waits = Array.from({ length: 10 }, (_, i) => ({ id: `pt${String(i).padStart(12, '0')}`, bot: 'lupa', botName: 'Lupa', task: `Old task ${i}`, created: now - 5 * 3_600_000 + i, state: 'needs', claimed: now - 5 * 3_600_000, started: now - 5 * 3_600_000, ended: now - 4 * 3_600_000, ok: true, why: '', result: 'Stopped.', session: '', owner: 'access' }));
+    const waits = Array.from({ length: 10 }, (_, i) => ({ id: `pt${String(i).padStart(12, '0')}`, bot: 'lupa', botName: 'Lupa', task: `Old task ${i}`, created: now - 5 * 3_600_000 + i, state: 'needs', claimed: now - 5 * 3_600_000, started: now - 5 * 3_600_000, ended: now - MIN, ok: true, why: '', result: 'Stopped.', session: '', owner: 'access', yes: 0 }));
     writeFileSync(file(), JSON.stringify(waits), 'utf8');
     assert.deepEqual(await ask(url, 'lupa', 'One more'), { status: 429, json: { error: 'needs' } });
     writeFileSync(file(), JSON.stringify(waits.slice(1)), 'utf8');
@@ -642,20 +654,247 @@ describe('a task that needs the owner', () => {
     assert.ok(!p.result.includes('ajuda') && !p.result.includes('motivo'), 'the block of the protocol is not shown');
   });
 
-  test('a task the owner stopped at the computer is over', async () => {
-    app.fake.script([{ match: 'stopped halfway', text: 'never', delayMs: 4000 }]);
-    const { json } = await ask(url, 'lupa', 'This is stopped halfway');
+  test('a task the owner stopped at the computer is over, whenever the stop arrives: the program does not go on to its own end', async () => {
+    // The fake would take far longer than anything below waits: a task that ends in time ended because of the stop.
+    const LONG = 45_000;
+    app.fake.script([{ match: 'stopped halfway', text: 'never', delayMs: LONG }]);
+    // As early as a window can stop it (the run was only set up), when the program has just started, and in the middle of the work.
+    for (const moment of ['session', 'start', 'init']) {
+      const { json } = await ask(url, 'lupa', `This is stopped halfway (${moment})`);
+      await claim(json.id);
+      const controller = new AbortController();
+      const at = Date.now();
+      await app.run({ bot: 'lupa', task: 'x', phoneTask: json.id }, { signal: controller.signal, onEvent: (ev) => ev.t === moment && controller.abort() });
+      const p = await until(async () => {
+        const now = await one(url, json.id);
+        return now.state === 'working' ? null : now;
+      }, 25_000, `the task stopped at "${moment}" to end`);
+      assert.deepEqual([p.state, p.result], ['failed', 'The task was stopped on the computer before it finished.'], moment);
+      assert.ok(Date.now() - at < LONG, `${moment}: ended by the stop, not by the program`);
+      await until(async () => !(await app.state()).busy.includes('lupa'), 25_000, 'the bot to be free');
+    }
+  });
+
+  test('the window hung up the moment it started a task from the phone: the task ends as stopped and no program runs', async () => {
+    app.fake.script([{ match: 'hung up', text: 'I ran to the end.', delayMs: 3000 }]);
+    const { json } = await ask(url, 'tinta', 'A task whose window hung up');
     await claim(json.id);
-    const controller = new AbortController();
-    const running = app.run({ bot: 'lupa', task: 'x', phoneTask: json.id }, { signal: controller.signal });
-    await until(async () => (await app.state()).busy.includes('lupa'), 8000, 'the bot to start');
-    controller.abort();
-    await running;
+    const text = JSON.stringify({ bot: 'tinta', task: 'x', phoneTask: json.id });
+    const u = new URL(app.url);
+    await new Promise((resolve) => {
+      const req = http.request({ host: u.hostname, port: u.port, method: 'POST', path: '/api/run', headers: { Origin: app.url, 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(text) } });
+      req.on('error', () => undefined);
+      // The request leaves whole, and the connection closes behind it: the stop is there before the run is set up.
+      req.end(text, () => {
+        req.destroy();
+        resolve();
+      });
+    });
     const p = await until(async () => {
       const now = await one(url, json.id);
       return now.state === 'working' ? null : now;
-    }, 8000, 'the task to end');
+    }, 25_000, 'the task to end');
     assert.deepEqual([p.state, p.result], ['failed', 'The task was stopped on the computer before it finished.']);
+    assert.equal(app.fake.calls().filter((c) => c.stdin.includes('hung up')).length, 0, 'no program was started for it');
+  });
+});
+
+describe('a task that waits with nothing at the computer to answer', () => {
+  let url;
+  before(async () => {
+    url = await fresh();
+  });
+  const access = async (bot, what, session) => (await app.call('POST', 'requests', { kind: 'access', bot, what, label: what, title: 'Allow "' + what + '"?', detail: 'I tried and was refused.', session })).json;
+  /** Ten tasks that say they wait for the owner, stopped that long ago, in no conversation. */
+  const tenWaiting = (ago) => {
+    const now = Date.now();
+    return Array.from({ length: 10 }, (_, i) => ({ id: 'pt' + String(i).padStart(12, '0'), bot: 'lupa', botName: 'Lupa', task: 'Old task ' + i, created: now - 2 * 3_600_000 + i, state: 'needs', claimed: now - 2 * 3_600_000, started: now - 2 * 3_600_000, ended: now - ago, ok: true, why: '', result: 'Stopped.', session: '', owner: 'access', yes: 0 }));
+  };
+
+  test('what a clone was refused is told to the window by name, so the request is raised and the task waits for it', async () => {
+    app.fake.script([
+      { match: 'shadow clones have finished', text: 'All parts joined. Here is the whole answer.' },
+      { match: 'Your part', text: 'Part done another way; one command was refused.', denials: [{ tool_name: 'Bash' }] },
+      { match: 'inventory in parts', text: 'I will split.\n```clones\n[{"tarefa":"count the shelves"},{"tarefa":"count the stock room"}]\n```' },
+    ]);
+    const { id, run } = await through(url, 'lupa', 'Do the inventory in parts');
+    assert.equal(run.of('clone').filter((e) => e.on).length, 2, 'the bot did split in two');
+    assert.deepEqual(run.of('botdone').flatMap((e) => e.denied), [], 'the end of a clone is not sent to the screen: the names are not there');
+    assert.deepEqual([run.done.denials, run.done.denied], [2, ['Bash']], 'the end of the run carries them');
+    const p = await one(url, id);
+    assert.deepEqual([p.state, p.needs, p.result], ['needs', 'computer', 'All parts joined. Here is the whole answer.']);
+    // The window raises the request from those names, as after any refusal.
+    const req = await access('lupa', run.done.denied[0], run.sessionId);
+    assert.equal(req.computer, true);
+    aged(id, 20 * MIN);
+    assert.equal((await one(url, id)).state, 'needs', 'with a request at the computer it waits as long as it takes');
+    assert.equal((await app.call('POST', 'requests/' + req.id, { yes: false })).status, 200);
+    assert.deepEqual([(await one(url, id)).state, (await one(url, id)).needs], ['done', '']);
+    await app.call('DELETE', 'requests/' + req.id);
+  });
+
+  test('a refusal that names no tool, or one no request can carry, raises no request: the task does not wait for one', async () => {
+    app.fake.script([
+      { match: 'nameless refusal', text: 'I did it another way.', denials: [{}] },
+      { match: 'strange refusal', text: 'I did that another way too.', denials: [{ tool_name: 'not a tool name!' }] },
+    ]);
+    const first = await through(url, 'lupa', 'A task with a nameless refusal');
+    assert.deepEqual([first.run.done.denials, first.run.done.denied], [1, undefined], 'the refusal is counted, and there is no name to send');
+    const a = await one(url, first.id);
+    assert.deepEqual([a.state, a.needs, a.result], ['done', '', 'I did it another way.']);
+    const second = await through(url, 'lupa', 'A task with a strange refusal');
+    assert.equal(second.run.done.denied, undefined, 'the window could not ask for it');
+    assert.equal((await app.call('POST', 'requests', { kind: 'access', bot: 'lupa', what: 'not a tool name!', title: 'Allow?', session: second.run.sessionId })).status, 400);
+    assert.deepEqual([(await one(url, second.id)).state, (await one(url, second.id)).needs], ['done', '']);
+  });
+
+  test('a yes the window took and never carried out (it was reloaded): the phone says the answer was given, and the task ends when that stops counting', async () => {
+    app.fake.script([{ match: 'customs form', text: 'I could not read the form.', denials: [{ tool_name: 'Read' }] }]);
+    const { id, run } = await through(url, 'lupa', 'Read the customs form');
+    const req = await access('lupa', 'Read', run.sessionId);
+    await app.call('POST', 'requests/' + req.id, { yes: true });
+    assert.equal((await app.call('DELETE', 'requests/' + req.id)).json.taken, true);
+    assert.deepEqual(await openRequests(), [], 'nothing is left at the computer to answer');
+    const kept = onDisk().find((p) => p.id === id);
+    assert.ok(kept.yes > Date.now() + 20 * MIN && kept.yes <= Date.now() + 30 * MIN, 'the yes is written on the task, with the moment it stops counting');
+    aged(id, 20 * MIN);
+    const waits = await one(url, id);
+    assert.deepEqual([waits.state, waits.needs], ['needs', 'answered'], 'while the yes counts the task waits for its run');
+    // Half an hour later no run came for it.
+    change(id, (p) => (p.yes = Date.now() - 1));
+    const end = await one(url, id);
+    assert.deepEqual([end.state, end.needs, end.result], ['done', '', 'I could not read the form.']);
+    assert.equal(onDisk().find((p) => p.id === id).yes, 0);
+  });
+
+  test('the run that would carry the yes out is refused by the limit of the day: the task ends there', async () => {
+    app.fake.script([
+      { match: 'expensive', text: 'spent', usage: { input_tokens: 5000, output_tokens: 0, cache_creation_input_tokens: 0 } },
+      { match: 'warranty terms', text: 'I could not read the terms.', denials: [{ tool_name: 'Read' }] },
+    ]);
+    const { id, run } = await through(url, 'lupa', 'Read the warranty terms');
+    const req = await access('lupa', 'Read', run.sessionId);
+    await app.call('POST', 'requests/' + req.id, { yes: true });
+    await app.run({ bot: 'lupa', task: 'An expensive task at the computer' });
+    await app.call('PUT', 'settings', { dailyBudget: 1000 });
+    const refused = await carryOut(req, run.sessionId);
+    await app.call('PUT', 'settings', { dailyBudget: 50_000_000 });
+    assert.equal(refused.status, 429);
+    const end = await one(url, id);
+    assert.deepEqual([end.state, end.needs, end.result], ['done', '', 'I could not read the terms.'], 'the window does not try again, so the phone is not told to wait');
+  });
+
+  test('a run that only says it carries a yes out ends no task: there has to be a yes that a window took', async () => {
+    app.fake.script([{ match: 'insurance policy', text: 'I could not read the policy.', denials: [{ tool_name: 'Read' }] }]);
+    const { id, run } = await through(url, 'lupa', 'Read the insurance policy');
+    const req = await access('lupa', 'Read', run.sessionId);
+    await app.call('PUT', 'settings', { dailyBudget: 1000 });
+    const refused = await app.run({ bot: 'lupa', task: 'Go on', session: run.sessionId, answered: true });
+    await app.call('PUT', 'settings', { dailyBudget: 50_000_000 });
+    assert.equal(refused.status, 429);
+    assert.deepEqual([(await one(url, id)).state, (await one(url, id)).needs], ['needs', 'computer']);
+    await app.call('POST', 'requests/' + req.id, { yes: false });
+    await app.call('DELETE', 'requests/' + req.id);
+  });
+
+  test('the bot is excluded while its task waits: nobody can answer for it any more, and the task ends', async () => {
+    assert.equal((await app.call('POST', 'bots', { name: 'Viajante', role: 'Visitor' })).status, 200);
+    app.fake.script([{ match: 'before leaving', text: 'I could not search.', denials: [{ tool_name: 'WebSearch' }] }]);
+    const { id, run } = await through(url, 'viajante', 'Search it before leaving');
+    const req = await access('viajante', 'WebSearch', run.sessionId);
+    aged(id, 20 * MIN);
+    assert.equal((await view(url)).atComputer, 1);
+    assert.equal((await one(url, id)).state, 'needs');
+    await app.call('DELETE', 'bots/viajante');
+    const v = await view(url);
+    assert.equal(v.atComputer, 0, 'the computer shows no card for a bot that is gone');
+    const end = v.tasks.find((p) => p.id === id);
+    assert.deepEqual([end.state, end.bot, end.result], ['done', 'Viajante', 'I could not search.']);
+    await app.call('DELETE', 'requests/' + req.id);
+  });
+
+  test('more conversations than one request can name: the one left out is not kept waiting', async () => {
+    url = await fresh();
+    const now = Date.now();
+    const sessions = Array.from({ length: 13 }, (_, i) => '00000000-0000-4000-8000-' + String(i).padStart(12, '0'));
+    writeFileSync(file(), JSON.stringify(sessions.map((session, i) => ({ id: 'pt' + String(i).padStart(12, '0'), bot: 'lupa', botName: 'Lupa', task: 'Joined task ' + i, created: now - 30 * MIN + i, state: 'needs', claimed: now - 30 * MIN, started: now - 30 * MIN, ended: now - 20 * MIN, ok: true, why: '', result: 'Stopped.', session, owner: 'access', yes: 0 }))), 'utf8');
+    let req;
+    for (const session of sessions) req = await access('lupa', 'Bash', session);
+    assert.equal(req.resumes.length, 12, 'one request names twelve conversations');
+    const v = await view(url);
+    assert.deepEqual(v.tasks.filter((p) => p.state !== 'needs').map((p) => [p.task, p.state, p.result]), [['Joined task 12', 'done', 'Stopped.']]);
+    assert.equal(v.tasks.filter((p) => p.state === 'needs').length, 12);
+    assert.equal(v.atComputer, 1);
+    await app.call('DELETE', 'requests/' + req.id);
+  });
+
+  test('ten tasks that wait for nothing do not close the phone to new tasks', async () => {
+    url = await fresh();
+    writeFileSync(file(), JSON.stringify(tenWaiting(MIN)), 'utf8');
+    assert.deepEqual(await ask(url, 'lupa', 'One more'), { status: 429, json: { error: 'needs' } }, 'for a few minutes they count: the window may be raising their requests');
+    writeFileSync(file(), JSON.stringify(tenWaiting(6 * MIN)), 'utf8');
+    assert.equal((await ask(url, 'lupa', 'One more')).status, 200);
+    const v = await view(url);
+    assert.deepEqual(v.tasks.filter((p) => p.task.startsWith('Old task')).map((p) => [p.state, p.result, p.needs]), Array(10).fill(['done', 'Stopped.', '']));
+  });
+
+  test('the window reading the line ends them too, and one that left no answer says what happened', async () => {
+    url = await fresh();
+    writeFileSync(file(), JSON.stringify(tenWaiting(6 * MIN).map((p, i) => (i ? p : { ...p, result: '' }))), 'utf8');
+    await windowReads();
+    assert.deepEqual(onDisk().map((p) => [p.state, p.why]), [['failed', 'lost'], ...Array(9).fill(['done', ''])]);
+    assert.equal((await one(url, 'pt000000000000')).result, 'The bot stopped before finishing, and the request it made to you is no longer on the computer. Send the task again.');
+    url = await fresh();
+  });
+});
+
+describe('what the request at the computer says about a task from the phone', () => {
+  let url;
+  before(async () => {
+    url = await fresh();
+  });
+
+  test('a request raised by a task from the phone carries what was asked there, on one line and cut', async () => {
+    app.fake.script([{ match: 'quarterly', text: 'I could not open it.', denials: [{ tool_name: 'Read' }] }]);
+    const { run } = await through(url, 'lupa', 'Read   the quarterly\nnumbers ' + 'and tell me more '.repeat(40));
+    const req = (await app.call('POST', 'requests', { kind: 'access', bot: 'lupa', what: 'Read', label: 'Read files', title: 'Allow "Read files"?', session: run.sessionId })).json;
+    assert.ok(req.asked.startsWith('Read the quarterly numbers and tell me more and tell me more'), 'as asked, on one line');
+    assert.ok(req.asked.endsWith('…') && req.asked.length === 301, 'the beginning of a long task');
+    assert.equal(req.computer, true);
+    assert.equal((await openRequests()).find((r) => r.id === req.id).asked, req.asked, 'the window reads it with the request');
+    await app.call('DELETE', 'requests/' + req.id);
+  });
+
+  test('a question for a person asked by a task from the phone says so too, and stays answerable on the phone', async () => {
+    app.fake.script([{ match: 'bank panel', text: 'I need you.\n```ajuda\n{"motivo":"The bank asks for a code.","o_que_fazer":"Tell me when you typed it."}\n```' }]);
+    const { run } = await through(url, 'lupa', 'Open the bank panel');
+    const req = (await app.call('POST', 'requests', { kind: 'help', bot: 'lupa', title: 'The bank asks for a code.', detail: 'Tell me when you typed it.', session: run.sessionId })).json;
+    assert.deepEqual([req.asked, req.computer], ['Open the bank panel', undefined]);
+    assert.deepEqual(await onPhone(url), [req.id]);
+    await app.call('DELETE', 'requests/' + req.id);
+  });
+
+  test('a request of a task typed at the computer says nothing about the phone, until a task from the phone joins it', async () => {
+    app.fake.script([
+      { match: 'stock sheet', text: 'I could not run it.', denials: [{ tool_name: 'Bash' }] },
+      { match: 'typed here', text: 'I could not run it either.', denials: [{ tool_name: 'Bash' }] },
+    ]);
+    const typed = await app.run({ bot: 'lupa', task: 'A task typed here' });
+    const req = (await app.call('POST', 'requests', { kind: 'access', bot: 'lupa', what: 'Bash', label: 'Commands', title: 'Allow "Commands"?', session: typed.sessionId })).json;
+    assert.deepEqual(['asked' in req, 'computer' in req], [false, false]);
+    const { run } = await through(url, 'lupa', 'Update the stock sheet');
+    const joined = (await app.call('POST', 'requests', { kind: 'access', bot: 'lupa', what: 'Bash', label: 'Commands', title: 'Allow "Commands"?', session: run.sessionId })).json;
+    assert.deepEqual([joined.id, joined.asked, joined.computer, joined.resumes.length], [req.id, 'Update the stock sheet', true, 2]);
+    await app.call('DELETE', 'requests/' + req.id);
+  });
+
+  test('what was asked is still known after the line forgot the task: the conversation keeps it', async () => {
+    app.fake.script([{ match: 'old ledger', text: 'I could not read it.', denials: [{ tool_name: 'Read' }] }]);
+    const { run } = await through(url, 'lupa', 'Read the old ledger');
+    rmSync(file(), { force: true });
+    const req = (await app.call('POST', 'requests', { kind: 'access', bot: 'lupa', what: 'Read', label: 'Read files', title: 'Allow "Read files"?', session: run.sessionId })).json;
+    assert.deepEqual([req.asked, req.computer], ['Read the old ledger', true]);
+    await app.call('DELETE', 'requests/' + req.id);
   });
 });
 

@@ -410,8 +410,15 @@ describe('markup and credentials', () => {
     const timers = [];
     const cleared = [];
     const document = { title: '', createElement: (tag) => (made.push(new El(tag)), made.at(-1)), getElementById: (id) => ids[id] ?? assert.fail(`the page has no element "${id}"`) };
+    /** Set `net.tasks` to make the next readings of the tasks fail: a status, 'throw' (no network) or 'garbage' (not JSON). */
+    const net = { tasks: null };
     const pageFetch = async (route, options) => {
       calls.push(`${options?.method ?? 'GET'} ${route.slice(u.pathname.length)}`);
+      if (net.tasks && !options?.method && route.endsWith('/tasks')) {
+        if (net.tasks === 'throw') throw new TypeError('fetch failed');
+        if (net.tasks === 'garbage') return { ok: true, status: 200, json: async () => JSON.parse('<html>') };
+        return { ok: false, status: net.tasks, json: async () => ({}) };
+      }
       const res = await fetch(u.origin + route, options);
       if (open === undefined || options?.method || !route.endsWith('/tasks') || res.status !== 200) return res;
       const view = await res.json();
@@ -419,7 +426,7 @@ describe('markup and credentials', () => {
     };
     const context = vm.createContext({ document, location: { pathname: u.pathname }, fetch: pageFetch, setInterval: (job) => timers.push(job), clearInterval: (id) => cleared.push(id) });
     vm.runInContext(script, context);
-    return { ids, made, context, calls, timers, cleared };
+    return { ids, made, context, calls, timers, cleared, net };
   }
   const settle = async (check, what) => {
     const end = Date.now() + 8000;
@@ -556,15 +563,114 @@ describe('markup and credentials', () => {
       { match: 'supplier panel', text: '```ajuda\n{"motivo":"The supplier asks for a code.","o_que_fazer":"Tell me when you typed it."}\n```' },
       { match: 'customer file', text: 'I could not run the command.', denials: [{ tool_name: 'Bash' }] },
     ]);
-    await through(url, 'lupa', 'Export the customer file');
+    const first = await through(url, 'lupa', 'Export the customer file');
     await through(url, 'tinta', 'Open the supplier panel');
-    const { ids } = await openPage(url);
+    const { ids, context } = await openPage(url);
     await settle(() => ids.mine.all().filter((e) => e.className === 'card task needs').length === 2, 'both tasks to be drawn');
-    const hints = ids.mine.all().filter((e) => e.className === 'hint').map((e) => e.textContent);
-    assert.deepEqual(hints, [
+    const hints = () => ids.mine.all().filter((e) => e.className === 'hint').map((e) => e.textContent);
+    assert.deepEqual(hints(), [
       'The bot stopped and is waiting for you. Its request shows up at the top of this page; if it does not, look on the computer.',
-      'The bot needs an access it does not have yet. An access asked for by a task from the phone is only granted on the computer: open KodeBots there to answer.',
+      'The bot needs an access it does not have yet. A new access is only granted at the computer: open KodeBots there to answer.',
     ]);
+    assert.equal(ids.there.hidden, true, 'no request was raised yet: nothing is said to wait at the computer');
+    // The window raises the request. The page does not show it, and says that one waits at the computer.
+    const req = (await app.call('POST', 'requests', { kind: 'access', bot: 'lupa', what: 'Bash', label: 'Commands', title: 'Allow "Commands"?', detail: 'I tried and was refused.', session: first.run.sessionId })).json;
+    await context.loadTasks();
+    await context.load();
+    assert.deepEqual([ids.there.hidden, ids.there.textContent], [false, 'One access request is waiting for your answer at the computer. A new access is only granted there.']);
+    assert.ok(!ids.list.all().some((e) => e.tag === 'button'), 'and there is nothing to tap for it');
+    const other = (await app.call('POST', 'requests', { kind: 'access', bot: 'tinta', what: 'WebSearch', label: 'Search', title: 'Allow "Search"?', session: '' })).json;
+    await context.loadTasks();
+    assert.equal(ids.there.textContent, '2 access requests are waiting for your answer at the computer. A new access is only granted there.');
+    await app.call('DELETE', `requests/${other.id}`);
+    // The owner says yes at the computer: until the bot picks the work up the page says so, instead of "open KodeBots there to answer".
+    assert.equal((await app.call('POST', `requests/${req.id}`, { yes: true })).status, 200);
+    await context.loadTasks();
+    assert.equal(hints()[1], 'You have already answered. The bot goes on at the computer, and its answer shows up here.');
+    assert.equal(ids.there.hidden, true, 'nothing waits for an answer any more');
+    await app.call('DELETE', `requests/${req.id}`);
+  });
+
+  test('one reading that fails does not say the tasks were turned off: only "not there" does, and several in a row say the computer is not answering', async () => {
+    const url = await fresh();
+    const { ids, context, net } = await openPage(url);
+    await settle(() => ids.who.kids.length > 0, 'the bots to be listed');
+    const OFFLINE = 'I could not reach KodeBots. Check that the computer is on and on the same Wi-Fi network.';
+    const shown = () => [ids.ask.hidden, ids.mine.hidden, ids.off.hidden];
+    for (const [n, broken] of [500, 'throw', 'garbage'].entries()) {
+      net.tasks = broken;
+      await context.loadTasks();
+      assert.deepEqual(shown(), [false, false, true], `after ${broken}: the form stays and nothing says "turned off"`);
+      assert.equal(ids.note.textContent === OFFLINE, n === 2, 'the third failure in a row is said, the first two are not');
+    }
+    await context.load();
+    assert.equal(ids.note.textContent, OFFLINE, 'the approvals still answer, but the sentence stays while the tasks do not');
+    // The computer answers again: the sentence goes, and one failure later on is again not a reason to say it.
+    net.tasks = null;
+    await context.loadTasks();
+    await context.load();
+    assert.notEqual(ids.note.textContent, OFFLINE);
+    net.tasks = 503;
+    await context.loadTasks();
+    await context.load();
+    assert.notEqual(ids.note.textContent, OFFLINE);
+    assert.deepEqual(shown(), [false, false, true]);
+    // Turned off at the computer: the door no longer knows the call, and that is what "off" means.
+    net.tasks = null;
+    await app.call('PUT', 'phone-tasks', { on: false });
+    await context.loadTasks();
+    assert.deepEqual(shown(), [true, true, false]);
+  });
+
+  test('"Task sent" is about one task: it goes away when that task starts, and stays while it waits', async () => {
+    const url = await fresh();
+    const { ids, context } = await openPage(url);
+    await settle(() => ids.who.kids.length > 0, 'the bots to be listed');
+    const SENT = 'Task sent. The bot starts in a moment, on the computer.';
+    ids.who.value = 'lupa';
+    ids.what.value = 'Do the weekly report';
+    await ids.send.onclick();
+    assert.equal(ids.say.textContent, SENT);
+    await settle(() => ids.mine.all().some((e) => e.className === 'card task waiting'), 'the new task to show');
+    await context.loadTasks();
+    assert.equal(ids.say.textContent, SENT, 'still in the line: the sentence is still true');
+    // A window takes the task and the bot does it.
+    app.fake.script([{ match: 'weekly report', text: 'Here is the report.' }]);
+    const [{ id }] = kept();
+    assert.equal((await app.call('POST', `phone-tasks/${id}/claim`, {})).json.taken, true);
+    await context.loadTasks();
+    assert.equal(ids.say.textContent, '', 'the task left the line: "starts in a moment" is over');
+    await app.run({ bot: 'lupa', task: 'x', phoneTask: id });
+    await context.loadTasks();
+    assert.equal(ids.say.textContent, '');
+    assert.ok(ids.mine.all().some((e) => e.className === 'card task done'), 'and the answer is what the page shows');
+  });
+
+  test('"Task sent" also goes away after a short while when the task is still waiting, and never takes another sentence with it', async () => {
+    const url = await fresh();
+    const { ids, context } = await openPage(url, { open: false });
+    await settle(() => ids.who.kids.length > 0, 'the bots to be listed');
+    ids.who.value = 'lupa';
+    ids.what.value = 'Do the weekly report';
+    await ids.send.onclick();
+    assert.equal(ids.say.textContent, 'Task kept. It starts when KodeBots is open on the computer.');
+    await context.loadTasks();
+    assert.equal(ids.say.textContent, 'Task kept. It starts when KodeBots is open on the computer.');
+    // Half a minute later, on the clock of the page.
+    vm.runInContext(`Date.now=()=>${Date.now() + 31_000}`, context);
+    await context.loadTasks();
+    assert.equal(ids.say.textContent, '');
+    assert.equal(kept()[0].state, 'waiting', 'the task itself is where it was, in the list below');
+    // A refusal shown after a later try is not the sentence of the first task: it stays.
+    vm.runInContext(`Date.now=()=>${Date.now()}`, context);
+    ids.what.value = 'Another one';
+    await ids.send.onclick();
+    ids.who.value = 'nobody';
+    ids.what.value = 'For a bot that is gone';
+    await ids.send.onclick();
+    vm.runInContext(`Date.now=()=>${Date.now() + 61_000}`, context);
+    await context.loadTasks();
+    assert.equal(ids.say.textContent, 'This bot no longer exists. Choose another one.');
   });
 
   test('with tasks off the page is the approval page: no form, no list of tasks', async () => {
@@ -590,6 +696,12 @@ describe('markup and credentials', () => {
     assert.equal(p.task, 'Get the customer list using •••');
     assert.equal(kept().find((x) => x.id === id).result, 'The key of the CRM is •••, written twice: •••.', 'the answer is kept already masked');
     assert.match(app.diary(), /a task arrived from the phone for Lupa: Get the customer list using •••/);
+    // The card at the computer quotes the task: masked there too, in what the request keeps and in what the window reads.
+    const { run } = await through(url, 'tinta', `Send the customer list with ${SECRET} to the printer`);
+    const quoted = (await app.call('POST', 'requests', { kind: 'help', bot: 'tinta', title: 'The printer is off.', detail: 'Turn it on.', session: run.sessionId })).json;
+    assert.equal(quoted.asked, 'Send the customer list with ••• to the printer');
+    assert.ok(!JSON.stringify(app.readJson('config', 'requests.json')).includes(SECRET));
+    await app.call('DELETE', `requests/${quoted.id}`);
     // A credential saved after the answer was kept is hidden on the way out too.
     const late = 'another-made-up-value-4471';
     writeFileSync(file(), JSON.stringify(kept().map((x) => (x.id === id ? { ...x, result: `An older answer with ${late} in it.` } : x))), 'utf8');
@@ -649,36 +761,63 @@ describe('what a task from the phone asks for', () => {
     await app.call('DELETE', `requests/${b.id}`);
   });
 
-  test('a question the computer already had becomes the computer\'s alone once a task from the phone joins it', async () => {
+  test('while tasks from the phone are on, every access is answered at the computer, also one asked by a task typed there', async () => {
     const url = await fresh();
     app.fake.script([{ match: 'look it up', text: 'I could not search.', denials: [{ tool_name: 'WebSearch' }] }]);
-    // A task typed at the computer was refused the search: that question can be answered on the phone, as before.
     const typed = await app.run({ bot: 'lupa', task: 'Please look it up, typed at the computer' });
     const req = await askAccess('WebSearch', typed.sessionId);
-    assert.equal(req.computer, undefined);
-    assert.deepEqual(await listed(url), [req.id]);
-    // A task from the phone is refused the same thing: one question for both, and the phone no longer answers it.
-    const { run } = await through(url, 'lupa', 'Now look it up from the phone');
-    const joined = await askAccess('WebSearch', run.sessionId);
-    assert.equal(joined.id, req.id, 'the same question');
+    assert.deepEqual([req.computer, req.asked], [undefined, undefined], 'nothing of the phone is in this request');
+    // Whoever holds the address can ask this bot for work: the yes that lets the bot reach something new is not theirs to give.
     assert.deepEqual(await listed(url), []);
-    assert.equal((await post(`${url}/answer`, { id: req.id, yes: true })).status, 409);
-    assert.equal((await request(req.id)).answer, '');
-    await app.call('DELETE', `requests/${req.id}`);
+    for (const yes of [true, false]) assert.equal((await post(url + '/answer', { id: req.id, yes })).status, 409, 'answering ' + yes + ' from the phone');
+    assert.deepEqual([(await request(req.id)).answer, (await request(req.id)).via], ['', '']);
+    // The phone is told that something waits at the computer, and nothing about it.
+    const tasks = await (await get(url + '/tasks')).text();
+    assert.equal(JSON.parse(tasks).atComputer, 1);
+    assert.ok(!tasks.includes(req.id) && !tasks.includes('WebSearch') && !tasks.includes('I tried and the permissions'));
+    assert.equal((await app.call('POST', 'requests/' + req.id, { yes: true })).status, 200);
+    assert.deepEqual([(await request(req.id)).via, JSON.parse(await (await get(url + '/tasks')).text()).atComputer], ['screen', 0], 'answered: it no longer waits');
+    await app.call('DELETE', 'requests/' + req.id);
   });
 
-  test('what the computer itself asked is still answered on the phone: an access for a task typed there, and a bot\'s question for a person', async () => {
+  test('a question for a person is answered on the phone with tasks on, whatever task raised it', async () => {
     const url = await fresh();
-    app.fake.script([{ match: 'look it up', text: 'I could not search.', denials: [{ tool_name: 'WebFetch' }] }]);
-    const typed = await app.run({ bot: 'lupa', task: 'Please look it up, typed at the computer' });
-    const access = await askAccess('WebFetch', typed.sessionId);
+    const typed = await app.run({ bot: 'lupa', task: 'A task typed at the computer that asks for a person' });
+    const here = (await app.call('POST', 'requests', { kind: 'help', bot: 'lupa', title: 'The bank asks for a code.', detail: 'Tell me when you typed it.', session: typed.sessionId })).json;
     const { run } = await through(url, 'tinta', 'A task from the phone that asks for a person');
-    const help = (await app.call('POST', 'requests', { kind: 'help', bot: 'tinta', title: 'The site asks for a login.', detail: 'Log in and tell me.', session: run.sessionId })).json;
-    assert.deepEqual((await listed(url)).sort(), [access.id, help.id].sort());
-    assert.equal((await post(`${url}/answer`, { id: access.id, yes: true })).status, 200);
-    assert.equal((await post(`${url}/answer`, { id: help.id, yes: false })).status, 200);
-    assert.deepEqual([(await request(access.id)).via, (await request(help.id)).via], ['phone', 'phone']);
-    for (const r of [access, help]) await app.call('DELETE', `requests/${r.id}`);
+    const there = (await app.call('POST', 'requests', { kind: 'help', bot: 'tinta', title: 'The site asks for a login.', detail: 'Log in and tell me.', session: run.sessionId })).json;
+    assert.deepEqual((await listed(url)).sort(), [here.id, there.id].sort());
+    assert.equal((await post(url + '/answer', { id: here.id, yes: true })).status, 200);
+    assert.equal((await post(url + '/answer', { id: there.id, yes: false })).status, 200);
+    assert.deepEqual([(await request(here.id)).via, (await request(there.id)).via], ['phone', 'phone']);
+    for (const r of [here, there]) await app.call('DELETE', 'requests/' + r.id);
+  });
+
+  test('with tasks from the phone off, approval on the phone works as it always did, except for an access a phone task asked for or joined', async () => {
+    const url = await fresh();
+    app.fake.script([
+      { match: 'customer file', text: 'I could not run the command.', denials: [{ tool_name: 'Bash' }] },
+      { match: 'look it up', text: 'I could not search.', denials: [{ tool_name: 'WebSearch' }] },
+      { match: 'read the page', text: 'I could not read it.', denials: [{ tool_name: 'WebFetch' }] },
+    ]);
+    // Three accesses wait: one of a task typed at the computer, one of a task from the phone, and one both asked for.
+    const typed = await app.run({ bot: 'lupa', task: 'Please look it up, typed at the computer' });
+    const own = await askAccess('WebSearch', typed.sessionId);
+    const sent = await through(url, 'lupa', 'Export the customer file');
+    const phones = await askAccess('Bash', sent.run.sessionId);
+    const both = await app.run({ bot: 'lupa', task: 'Please read the page, typed at the computer' });
+    const shared = await askAccess('WebFetch', both.sessionId);
+    const joining = await through(url, 'lupa', 'Now read the page from the phone');
+    const joined = await askAccess('WebFetch', joining.run.sessionId);
+    assert.deepEqual([joined.id, joined.computer], [shared.id, true], 'one question for both, and from now on the computer\'s alone');
+    assert.deepEqual(await listed(url), [], 'with tasks on none of them is on the phone');
+    assert.equal((await app.call('PUT', 'phone-tasks', { on: false })).status, 200);
+    // The owner turned tasks off: the phone approves again what the computer's own work asked for.
+    assert.deepEqual(await listed(url), [own.id]);
+    for (const r of [phones, shared]) assert.equal((await post(url + '/answer', { id: r.id, yes: true })).status, 409, 'what a task from the phone asked for stays at the computer');
+    assert.equal((await post(url + '/answer', { id: own.id, yes: true })).status, 200);
+    assert.deepEqual([(await request(own.id)).answer, (await request(own.id)).via, (await request(phones.id)).answer, (await request(shared.id)).answer], ['yes', 'phone', '', '']);
+    for (const r of [own, phones, shared]) await app.call('DELETE', 'requests/' + r.id);
   });
 });
 

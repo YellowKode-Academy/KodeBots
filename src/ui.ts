@@ -22,6 +22,8 @@ export interface RequestCard {
   kicker: string;
   title: string;
   detail: string;
+  /** Where the request came from, when it was not a task of this computer. Empty otherwise. */
+  origin?: string;
   yes: string;
   no: string;
 }
@@ -175,8 +177,10 @@ export class OfficeUI {
     const ids = new Set(list.map((r) => r.id));
     let changed = false;
     let fresh: string | null = null;
+    const origins = new Map(list.map((r) => [r.id, r.origin ?? '']));
     for (const [id, card] of this.requestCards) {
-      if (ids.has(id)) continue;
+      // Still asked, and saying the same about where it came from. A request that a task from the phone joined is drawn again.
+      if (ids.has(id) && (card.dataset.origin ?? '') === origins.get(id)) continue;
       card.remove();
       this.requestCards.delete(id);
       changed = true;
@@ -191,7 +195,7 @@ export class OfficeUI {
       };
       yes.onclick = () => click(true);
       no.onclick = () => click(false);
-      const card = h('div.approval', { style: { '--c': r.color }, 'data-request': r.id }, h('span.approval-kicker', r.kicker), h('h3', r.title), h('p', r.detail), h('div.approval-actions', yes, no));
+      const card = h('div.approval', { style: { '--c': r.color }, 'data-request': r.id, 'data-origin': r.origin ?? '' }, h('span.approval-kicker', r.kicker), h('h3', r.title), h('p', r.detail), r.origin ? h('p.approval-origin', r.origin) : null, h('div.approval-actions', yes, no));
       this.approvals.append(card);
       this.requestCards.set(r.id, card);
       fresh = r.who;

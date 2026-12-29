@@ -113,7 +113,7 @@ Mantenha o Claude Code atualizado (`claude update`). Versões antigas não aceit
 - **Skills**: receitas da empresa e as do seu perfil do Claude Code, chamadas com `/` no campo de tarefa.
 - **Uso e custo**: quanto cada bot e cada modelo gastou, limite diário, limite por bot e teto por tarefa.
 - **Provas**: para cada bot, alguns pedidos de exemplo e o que uma boa resposta precisa ter. Rode antes e depois de mudar as instruções do bot para ver se ele melhorou ou piorou.
-- **Aprovar pelo celular**: ligue em Ajustes → Computador, aponte a câmera do celular para o código e responda pelo celular o que os bots pedem, na mesma rede Wi-Fi. Um pedido também sobrevive a fechar e abrir a página.
+- **Aprovar pelo celular**: ligue em Ajustes → Computador, aponte a câmera do celular para o código e responda pelo celular o que os bots pedem, na mesma rede Wi-Fi. Um pedido também sobrevive a fechar e abrir a página. Com as tarefas pelo celular ligadas, um pedido de acesso novo só é respondido no computador (veja "Tarefas pelo celular").
 - **Lixeira**: o que você ou um bot exclui vai para a lixeira; Ajustes → Lixeira devolve bots, projetos, notas, tarefas, conversas, conexões e rotinas.
 - **Avisos**: versão nova do Claude Code, tarefas esperando você, limite perto do fim, programas faltando.
 
@@ -137,7 +137,7 @@ Do sofá, pelo celular: peça algo a um bot ("faça o relatório da semana") e l
 - **O que o celular pode fazer**: ver os bots, enviar uma tarefa de até 2.000 caracteres, acompanhar as tarefas que enviou e ler as respostas. A página não tem como abrir as suas notas, arquivos, histórico, conexões nem ajustes. Mas um bot chamado pelo celular trabalha com o que esse bot alcança no computador, e a resposta dele pode levar isso ao celular: um bot que lê as suas notas pode citá-las no que responde.
 - **Limites**: 5 tarefas na fila por vez e 12 por hora. Uma tarefa que ninguém pegou em 12 horas não começa depois, de surpresa.
 - **Quem consegue usar**: quem tiver o endereço da página e estiver na sua rede consegue pedir trabalho aos bots e responder à pergunta que um bot deixa para uma pessoa. Guarde o endereço só para você; se alguém viu, gere um endereço novo no mesmo painel (a página aberta no endereço antigo avisa e para).
-- **Acesso novo só se libera no computador.** Quando uma tarefa do celular esbarra em algo que o bot não pode fazer, o pedido para liberar não aparece no celular e não pode ser respondido de lá: o celular diz que a tarefa espera você no computador. Assim, quem tem o endereço consegue pedir trabalho, mas não consegue ser quem deixa esse trabalho alcançar algo novo. Os pedidos das tarefas digitadas no computador continuam podendo ser respondidos pelo celular.
+- **Acesso novo só se libera no computador.** Enquanto "Pedir tarefas aos bots pelo celular" está ligado, nenhum pedido de acesso novo aparece no celular nem pode ser respondido de lá, venha de que tarefa vier, também de uma digitada no computador: o celular só diz quantos esperam no computador. Assim, quem tem o endereço consegue pedir trabalho, mas não consegue ser quem deixa um bot alcançar algo novo. A pergunta de um bot para uma pessoa (um login, um código, uma decisão) continua podendo ser respondida pelo celular. Com as tarefas pelo celular desligadas, a aprovação pelo celular funciona como sempre funcionou. No computador, o cartão de um pedido que veio de uma tarefa do celular diz isso e mostra o que foi pedido no celular.
 
 ## Onde ficam os dados
 

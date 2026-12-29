@@ -571,6 +571,15 @@ button.primary {
   color: #4d4459;
 }
 
+/* Where the request came from (a task sent from the phone), set apart from what the bot wrote. */
+.approval p.approval-origin {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #fff4dc;
+  color: #6b4500;
+  overflow-wrap: anywhere;
+}
+
 .approval-actions,
 .onboard-actions {
   display: flex;
@@ -1384,6 +1393,26 @@ h2.section {
   display: flex;
   flex-direction: column;
   gap: 2px;
+}
+
+/* What to know before turning a switch on: short lines under it, aligned with its text. */
+.phone-tasks {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cautions {
+  margin: 0 0 0 56px;
+  padding-left: 18px;
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.cautions li + li {
+  margin-top: 3px;
 }
 
 /* Setting rows */
