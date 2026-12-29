@@ -117,6 +117,14 @@ Keep Claude Code up to date (`claude update`). Old versions do not accept the ne
 - **Trash**: whatever you or a bot deletes goes to the trash; Settings → Trash puts bots, projects, notes, tasks, conversations, connections and routines back.
 - **Notifications**: new Claude Code version, tasks waiting for you, limit almost reached, missing programs.
 
+## A game for the coffee break
+
+**Delegate!** is a small game with the four starter bots. Work keeps coming out of the inbox that never empties, straight towards your desk: call the bot that matches each job (Lupa for research, Byte for code, Tinta for writing) before it lands on your pile. Spreadsheets take several calls, the Deadline closes each day, and when Maestro is charged he hands out the next six jobs in one go. Deliver Monday to Friday and the week is yours. One game takes about three minutes.
+
+- **Where**: the 🎮 button beside "Watch demo" in the Office. It opens in another window, runs entirely in your browser and uses nothing from your plan.
+- **Controls**: tap or click the bots. On a keyboard, `←` `↓` `→` (or `1` `2` `3`) call Lupa, Byte and Tinta, `space` calls Maestro, `P` pauses, `M` turns the sound off and `L` changes the language. While the game is paused the work is hidden, and it starts moving a moment before the bots answer again.
+- **On the web**: `npm run build:game` writes the game to `dist/game`, a folder of plain files (about 100 KB) that works on any web host, under any address. It has to be opened from a web address: a browser does not run it from a file on the disk. It makes no request to anywhere and keeps only your best score and the sound choice, on your device. The license of its typeface travels in the folder, and [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) names what KodeBots ships that is not its own.
+
 ## How it spends less and gets more right
 
 - **Small task, small model**: with the "Automatic, economical" model, simple rules (no AI call) send each task to Haiku, Sonnet or Opus.

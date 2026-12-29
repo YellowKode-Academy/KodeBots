@@ -117,6 +117,14 @@ Mantén Claude Code actualizado (`claude update`). Las versiones antiguas no ace
 - **Papelera**: lo que tú o un bot eliminan va a la papelera; Ajustes → Papelera devuelve bots, proyectos, notas, tareas, conversaciones, conexiones y rutinas.
 - **Avisos**: versión nueva de Claude Code, tareas esperándote, límite casi agotado, programas que faltan.
 
+## Un juego para la hora del café
+
+**¡Delega!** es un juego pequeño con los cuatro bots iniciales. El trabajo no para de salir de la bandeja de entrada que nunca se vacía, directo hacia tu escritorio: llama al bot que corresponde a cada tarea (Lupa para investigar, Byte para código, Tinta para texto) antes de que caiga en tu montón. Las hojas de cálculo piden varias llamadas, la Fecha límite cierra cada día, y cuando Maestro está cargado reparte las próximas seis tareas de una vez. Entrega de lunes a viernes y la semana es tuya. Una partida dura unos tres minutos.
+
+- **Dónde**: el botón 🎮 al lado de "Ver demo", en la Oficina. Se abre en otra ventana, corre entero en tu navegador y no gasta nada de tu plan.
+- **Controles**: toca o haz clic en los bots. En el teclado, `←` `↓` `→` (o `1` `2` `3`) llaman a Lupa, Byte y Tinta, `espacio` llama a Maestro, `P` pausa, `M` apaga el sonido y `L` cambia el idioma. Con el juego en pausa el trabajo queda escondido, y vuelve a moverse un instante antes de que los bots respondan de nuevo.
+- **En la web**: `npm run build:game` arma el juego en `dist/game`, una carpeta de archivos comunes (unos 100 KB) que funciona en cualquier alojamiento, en cualquier dirección. Hay que abrirlo desde una dirección web: el navegador no corre el juego desde un archivo del disco. No hace ninguna petición a ningún lado y solo guarda tu récord y la elección del sonido, en tu dispositivo. La licencia de la tipografía va en la carpeta, y [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) dice lo que KodeBots distribuye que no es suyo.
+
 ## Cómo gasta menos y acierta más
 
 - **Tarea pequeña, modelo pequeño**: con el modelo "Automático económico", reglas simples (sin llamar a la IA) envían cada tarea a Haiku, Sonnet u Opus.

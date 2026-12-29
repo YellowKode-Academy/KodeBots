@@ -10,7 +10,8 @@ import extras from './en/extras';
 import routines from './en/routines';
 import phone from './en/phone';
 import teams from './en/teams';
+import game from './en/game';
 
-const all: Dict = { ...shell, ...bots, ...settings, ...work, ...connections, ...modes, ...tour, ...extras, ...routines, ...phone, ...teams, };
+const all: Dict = { ...shell, ...bots, ...settings, ...work, ...connections, ...modes, ...tour, ...extras, ...routines, ...phone, ...teams, ...game, };
 
 export default all;

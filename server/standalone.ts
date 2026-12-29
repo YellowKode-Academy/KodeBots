@@ -20,6 +20,7 @@ const TYPES: Record<string, string> = {
   '.ico': 'image/x-icon',
   '.woff2': 'font/woff2',
   '.woff': 'font/woff',
+  '.txt': 'text/plain; charset=utf-8',
 };
 
 /** The folder with the built screens: the parent of the folder this file was built into. */
@@ -49,8 +50,17 @@ async function serveStatic(root: string, req: IncomingMessage, res: ServerRespon
   const first = path.relative(root, file).split(path.sep)[0].toLowerCase().replace(/[. ]+$/, '').split(':')[0];
   const own = first === 'server';
   const stat = inside && !own ? await fs.stat(file).catch(() => null) : null;
-  // Any address that is not a file is a screen of the app: the page itself decides what to show.
-  const target = stat?.isFile() ? file : path.join(root, 'index.html');
+  // The game is a page of its own in its own folder (dist/game): the address of the folder opens it.
+  const game = !!stat?.isDirectory() && file === path.join(root, 'game');
+  const url = req.url ?? '/';
+  const asked = url.split('?')[0];
+  if (game && asked !== '/game/') {
+    // Written any other way ("/game", "/game%2F") the page's relative addresses would point outside its folder.
+    res.writeHead(302, { Location: '/game/' + (url.includes('?') ? url.slice(url.indexOf('?')) : ''), 'Cache-Control': 'no-store' });
+    return void res.end();
+  }
+  // Any other address that is not a file is a screen of the app: the page itself decides what to show.
+  const target = stat?.isFile() ? file : game ? path.join(file, 'index.html') : path.join(root, 'index.html');
   const data = await fs.readFile(target).catch(() => null);
   if (!data) {
     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });

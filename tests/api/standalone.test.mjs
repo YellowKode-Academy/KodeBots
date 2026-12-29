@@ -17,6 +17,10 @@ before(async () => {
   root = mkdtempSync(path.join(tmpdir(), 'kodebots-dist-'));
   mkdirSync(path.join(root, 'assets'));
   mkdirSync(path.join(root, 'server', 'hooks'), { recursive: true });
+  mkdirSync(path.join(root, 'game', 'assets'), { recursive: true });
+  writeFileSync(path.join(root, 'game', 'index.html'), '<!doctype html><title>Game</title><script src="./assets/game-abc123.js"></script>GAME-PAGE');
+  writeFileSync(path.join(root, 'game', 'assets', 'game-abc123.js'), 'console.log("GAME-CODE")');
+  writeFileSync(path.join(root, 'game', 'assets', 'font-LICENSE.txt'), 'LICENCE-TEXT');
   writeFileSync(path.join(root, 'index.html'), '<!doctype html><title>KodeBots</title><div id="app">SCREENS</div>');
   writeFileSync(path.join(root, 'assets', 'index-abc123.js'), 'console.log("APP-CODE")');
   writeFileSync(path.join(root, 'assets', 'index-abc123.css'), 'body{}');
@@ -84,6 +88,51 @@ describe('the screens', () => {
   });
 });
 
+describe('the game, a page of its own inside the screens', () => {
+  test('the address of its folder opens the game, not the Office', async () => {
+    for (const p of ['/game/', '/game/?lang=pt', '/game/index.html', '/game/index.html?lang=es']) {
+      const res = await raw(p);
+      assert.equal(res.status, 200, p);
+      assert.ok(res.text.includes('GAME-PAGE') && !res.text.includes('SCREENS'), p);
+      assert.deepEqual([res.headers['content-type'], res.headers['cache-control'], res.headers['x-content-type-options']], ['text/html; charset=utf-8', 'no-store', 'nosniff'], p);
+    }
+    const head = await raw('/game/', { method: 'HEAD' });
+    assert.deepEqual([head.status, head.text, head.headers['content-type']], [200, '', 'text/html; charset=utf-8']);
+  });
+
+  test('without the final bar it sends the browser to the address with it, keeping the language', async () => {
+    // From "/game" the page would look for its files in "/assets", which are the app's.
+    for (const [p, to] of [['/game', '/game/'], ['/game?lang=pt', '/game/?lang=pt'], ['/game%2F', '/game/'], ['/game/.', '/game/'], ['//game', '/game/'], ['/game\\', '/game/'], ['/game?next=//elsewhere.example/', '/game/?next=//elsewhere.example/'], ['/game?a=1?b=2', '/game/?a=1?b=2']]) {
+      const res = await raw(p);
+      assert.deepEqual([res.status, res.headers.location, res.text, res.headers['cache-control']], [302, to, '', 'no-store'], p);
+    }
+    assert.equal((await raw('/game', { method: 'POST' })).status, 405);
+    assert.equal((await raw('/game/', { method: 'DELETE' })).status, 405);
+  });
+
+  test('its files come with their kind; the licence of its font is a text anyone can read', async () => {
+    const js = await raw('/game/assets/game-abc123.js');
+    assert.deepEqual([js.status, js.headers['content-type'], js.text], [200, 'text/javascript; charset=utf-8', 'console.log("GAME-CODE")']);
+    const txt = await raw('/game/assets/font-LICENSE.txt');
+    assert.deepEqual([txt.status, txt.headers['content-type'], txt.headers['x-content-type-options'], txt.text], [200, 'text/plain; charset=utf-8', 'nosniff', 'LICENCE-TEXT']);
+  });
+
+  test('only that one folder answers with a page of its own', async () => {
+    // A folder is never listed, and every other address that is not a file is still the app's.
+    for (const p of ['/assets', '/assets/', '/game/assets', '/game/assets/', '/game/missing', '/game/missing/', '/game/index.htm', '/games', '/games/', '/x/game/', '/game/game/']) {
+      const res = await raw(p);
+      assert.equal(res.status, 200, p);
+      assert.ok(res.text.includes('SCREENS') && !res.text.includes('GAME-PAGE'), p);
+    }
+    // Through the game nothing else opens either.
+    for (const p of ['/game/../server/standalone.js', '/game/%2e%2e/server/standalone.js', '/game/..%5cserver%5cstandalone.js', '/game/../../outside-secret.txt', '/game/%2e%2e/%2e%2e/outside-secret.txt', '/game/..', '/game/../', '/game/../server/']) {
+      const res = await raw(p);
+      assert.ok(!/SERVER-CODE|GUARD-CODE|OUTSIDE-FILE|GAME-PAGE/.test(res.text), p);
+      assert.notEqual(res.status, 302, p);
+    }
+  });
+});
+
 describe('what is never handed out', () => {
   test('the files of the server itself', async () => {
     for (const p of ['/server/standalone.js', '/server/hooks/guard.mjs', '/server', '/server/', '/assets/../server/standalone.js', '/SERVER/standalone.js', '/Server/hooks/guard.mjs', '/server./standalone.js', '/server%20/standalone.js', '/server::$DATA/standalone.js']) {
@@ -121,6 +170,31 @@ describe('the API behind the same address', () => {
     assert.equal(res.status, 404);
     assert.match(res.headers['content-type'], /json/);
     assert.ok(!res.text.includes('SCREENS'));
+  });
+});
+
+describe('screens built without the game', () => {
+  test('the address of the game is one more screen of the app', async () => {
+    const bare = mkdtempSync(path.join(tmpdir(), 'kodebots-nogame-'));
+    writeFileSync(path.join(bare, 'index.html'), '<!doctype html>ONLY-THE-APP');
+    // A file called "game" is not the game's folder: it is a file like any other, never a redirect.
+    const odd = mkdtempSync(path.join(tmpdir(), 'kodebots-oddgame-'));
+    writeFileSync(path.join(odd, 'index.html'), '<!doctype html>ONLY-THE-APP');
+    writeFileSync(path.join(odd, 'game'), 'A-FILE');
+    const { start } = await vite.load('/server/standalone.ts');
+    for (const folder of [bare, odd]) {
+      const other = await start({ port: 0, root: folder });
+      try {
+        for (const p of ['/game', '/game/', '/game/index.html']) {
+          const res = await fetch(other.url + p, { redirect: 'manual' });
+          assert.equal(res.status, 200, p);
+          const text = await res.text();
+          assert.equal(text, folder === odd && p !== '/game/index.html' ? 'A-FILE' : '<!doctype html>ONLY-THE-APP', p);
+        }
+      } finally {
+        await other.close();
+      }
+    }
   });
 });
 

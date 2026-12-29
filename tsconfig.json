@@ -21,6 +21,7 @@
     "src",
     "server",
     "shared",
+    "game",
     "vite.config.ts"
   ]
 }
