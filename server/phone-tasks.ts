@@ -211,6 +211,18 @@ export interface PhoneRunEnd {
   needs: PhoneOwnerAsk;
 }
 
+/** Tries again, for about half a second, what the system refused because the file was in use. */
+async function patiently<T>(job: () => Promise<T>): Promise<T> {
+  for (let wait = 10; ; wait *= 2) {
+    try {
+      return await job();
+    } catch (e) {
+      if (wait > 320 || !['EPERM', 'EBUSY', 'EACCES'].includes((e as NodeJS.ErrnoException).code ?? '')) throw e;
+      await new Promise((r) => setTimeout(r, wait));
+    }
+  }
+}
+
 /**
  * The tasks asked from the phone, kept in the config folder, where no bot writes. Every method
  * reads the file, changes it and writes it back: call them one at a time (inside the 'write'
@@ -242,7 +254,13 @@ export class PhoneTaskStore {
 
   /** The file as it is, and the line it holds after what time alone changed. */
   private async read(now: number) {
-    const text = await fs.readFile(this.file, 'utf8').catch(() => '');
+    // Only a file that is not there is an empty line. One that is there and cannot be opened right now (Windows
+    // refuses it for a moment while it is being replaced, or while an antivirus looks at it) must not pass for
+    // one: the page would lose its tasks for a while, and the next change would write over all of them.
+    const text = await patiently(() => fs.readFile(this.file, 'utf8')).catch((e: NodeJS.ErrnoException) => {
+      if (e.code === 'ENOENT') return '';
+      throw e;
+    });
     // What cannot be read is not in the line: nothing is started by guessing.
     const { list, damaged } = readLine(text);
     return { text, damaged, list: sweep(list, now, this.live) };
@@ -267,7 +285,7 @@ export class PhoneTaskStore {
       // Written beside the file and moved over it: a reading at the same moment sees the old line or the new one, never half of one.
       const beside = `${this.file}.${process.pid}.tmp`;
       await fs.writeFile(beside, next, 'utf8');
-      await fs.rename(beside, this.file).catch(async () => {
+      await patiently(() => fs.rename(beside, this.file)).catch(async () => {
         await fs.writeFile(this.file, next, 'utf8');
         await fs.rm(beside, { force: true }).catch(() => undefined);
       });

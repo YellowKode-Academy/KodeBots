@@ -63,7 +63,7 @@ export async function writeApp(appDir, { root = ROOT, version, target, runtimeBi
   await writeFile(path.join(appDir, 'package.json'), JSON.stringify({ name: 'kodebots', version, private: true, type: 'module', license: 'MIT' }, null, 2) + '\n');
   await writeFile(
     path.join(appDir, 'THIRD-PARTY.md'),
-    `# What comes with KodeBots\n\nKodeBots is started by Node.js ${runtimeLicense ? RUNTIME.version : '(the one this copy was built with)'}, the official program from https://nodejs.org, unchanged. It is in the \`runtime\` folder, with its license beside it.\n\nKodeBots itself is under the MIT license (see LICENSE). It does not include Claude Code: it uses the one installed on this computer.\n`,
+    `# What comes with KodeBots\n\nKodeBots is started by Node.js ${runtimeLicense ? RUNTIME.version : '(the one this copy was built with)'}, the official program from https://nodejs.org, unchanged. It is in the \`runtime\` folder, with its license beside it.\n\nThe screens and the game carry the Nunito typeface, under the SIL Open Font License 1.1. Its text is in \`dist/game/assets/nunito-LICENSE.txt\`.\n\nKodeBots itself is under the MIT license (see LICENSE). It does not include Claude Code: it uses the one installed on this computer.\n`,
   );
   return node;
 }

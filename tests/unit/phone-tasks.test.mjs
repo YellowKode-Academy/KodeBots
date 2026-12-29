@@ -1,7 +1,7 @@
 // server/phone-tasks.ts: the rules of a task asked from the phone. What is accepted as a task,
 // how many may wait, what time alone changes, and that a task goes through each moment once.
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, promises as fsp, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { startApp, tempHome } from '../helpers/app.mjs';
@@ -526,5 +526,54 @@ describe('what a window asks for', () => {
     const picked = pickForWindow(waiting.filter((p) => p.bot === 'lupa'), (bot) => (asked.push(bot), true));
     assert.deepEqual(picked.map((p) => p.id), ['a']);
     assert.deepEqual(asked, ['lupa'], 'the second is not even asked about');
+  });
+});
+
+describe('a file that is there and cannot be opened right now', () => {
+  /** What Windows answers while a file is being replaced or looked at by an antivirus: `times` refusals, then the real thing. */
+  const busy = (name, file, times) => {
+    const real = fsp[name];
+    let left = times;
+    fsp[name] = (target, ...rest) => (path.resolve(String(target)) === path.resolve(file) && left-- > 0 ? Promise.reject(Object.assign(new Error('in use'), { code: 'EPERM' })) : real.call(fsp, target, ...rest));
+    return () => (fsp[name] = real);
+  };
+
+  test('for a moment: it is read again, and the page keeps its tasks', async () => {
+    const { file, line } = store();
+    const made = await line.ask('lupa', 'Lupa', 'First', NOW);
+    const back = busy('readFile', file, 3);
+    try {
+      assert.deepEqual((await line.peek(NOW)).list.map((p) => p.id), [made.id]);
+    } finally {
+      back();
+    }
+  });
+
+  test('for long: it says so, and never passes for an empty line that the next task would write over', async () => {
+    const { file, line, disk } = store();
+    const made = await line.ask('lupa', 'Lupa', 'First', NOW);
+    const back = busy('readFile', file, Infinity);
+    try {
+      await assert.rejects(line.peek(NOW), { code: 'EPERM' });
+      await assert.rejects(line.ask('tinta', 'Tinta', 'Second', NOW), { code: 'EPERM' });
+    } finally {
+      back();
+    }
+    const kept = JSON.stringify(disk());
+    assert.ok(kept.includes(made.id) && !kept.includes('Second'), 'the first task is still there');
+  });
+
+  test('while it is being replaced: the change is kept, with no loose file beside it', async () => {
+    const { file, line, disk } = store();
+    await line.ask('lupa', 'Lupa', 'First', NOW);
+    const beside = `${file}.${process.pid}.tmp`;
+    const back = busy('rename', beside, 3);
+    try {
+      await line.ask('tinta', 'Tinta', 'Second', NOW);
+    } finally {
+      back();
+    }
+    assert.ok(JSON.stringify(disk()).includes('Second'));
+    assert.deepEqual(readdirSync(path.dirname(file)), ['phone-tasks.json']);
   });
 });

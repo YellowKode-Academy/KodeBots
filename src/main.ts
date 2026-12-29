@@ -1,6 +1,7 @@
 // First import: the language must be known before any other file builds its texts.
 import { applyStatic, getLocale, sourceOf, storeLocale, t } from './i18n';
 import { pickForWindow } from '../shared/phone-pick';
+import { played } from './hidden';
 import { cardWords } from './phone-words';
 import { openModes } from './modes';
 import { openTeams, stillStarting } from './pages-teams';
@@ -716,7 +717,8 @@ async function delegate(id: string, task: string, opts: JobOpts = {}): Promise<b
     if (controller.signal.aborted) ui.log(null, t('Você parou {name}', { name: lead.def.name }), { kind: 'denied' });
     else ui.log(null, t('Falhou: {message}', { message: e instanceof Error ? e.message : t('erro') }), { kind: 'denied' });
   } finally {
-    await walks;
+    // With the window minimised the walks stand still: the job ends without them, and its requests reach the owner.
+    await played(walks);
     for (const bid of engaged) {
       const bot = stage.bots.get(bid);
       if (!bot || (bid !== id && jobs.has(bid))) continue;
