@@ -10,6 +10,8 @@ import type { GameEvent, Kind } from './logic';
 export const BOT_COLORS: readonly string[] = ['#2ec4b6', '#ffc93c', '#ff6f91', '#6b4eff'];
 export const BOT_NAMES: readonly string[] = ['Lupa', 'Byte', 'Tinta', 'Maestro'];
 export const INK = '#2a2233';
+/** Maestro's color, a shade darker: small numbers in it still read on the wall. */
+export const VIOLET_TEXT = '#5a3ff0';
 
 export interface Particle {
   x: number;
@@ -64,10 +66,15 @@ export interface Banner {
   max: number;
   bonus: number;
   perfect: boolean;
+  /** The day ended with its deadline on the desk: nothing to celebrate. */
+  late: boolean;
 }
 
 export interface Fx {
+  /** Seconds of animation. It stands still for someone who asked their device for less motion. */
   t: number;
+  /** Less motion: no shake, no flashes, no confetti, and nothing that pulses or crawls. */
+  calm: boolean;
   particles: Particle[];
   floaters: Floater[];
   beams: Beam[];
@@ -99,6 +106,7 @@ export const FX_CAPS = { particles: 220, floaters: 24, beams: 16, ghosts: 16 } a
 export function createFx(): Fx {
   return {
     t: 0,
+    calm: false,
     particles: [],
     floaters: [],
     beams: [],
@@ -148,12 +156,12 @@ export function fxEvent(fx: Fx, e: GameEvent, l: Layout, rand: () => number = Ma
   const desk = trackPoint(l, 1);
   switch (e.type) {
     case 'day':
-      fx.banner = { kind: 'day', day: e.day, life: 1.8, max: 1.8, bonus: 0, perfect: false };
+      fx.banner = { kind: 'day', day: e.day, life: 1.8, max: 1.8, bonus: 0, perfect: false, late: false };
       break;
     case 'spawn':
       fx.mouth = 0.28;
       if (e.piece === 'deadline') {
-        fx.banner = { kind: 'deadline', day: 0, life: 1.3, max: 1.3, bonus: 0, perfect: false };
+        fx.banner = { kind: 'deadline', day: 0, life: 1.3, max: 1.3, bonus: 0, perfect: false, late: false };
         fx.shake = Math.max(fx.shake, 0.35);
       }
       break;
@@ -166,7 +174,7 @@ export function fxEvent(fx: Fx, e: GameEvent, l: Layout, rand: () => number = Ma
       trim(fx.beams, FX_CAPS.beams);
       burst(fx, p.x, p.y, color, e.finished ? 9 : 5, u * (e.piece === 'deadline' && e.finished ? 9 : 5), delay, rand);
       if (e.piece === 'deadline' && e.finished) burst(fx, p.x, p.y, '#e5484d', 16, u * 10, delay, rand, true);
-      fx.floaters.push({ x: p.x + (rand() - 0.5) * u * 0.5, y: p.y - u * 0.4, text: `+${e.points}`, life: 0.8, max: 0.8, color: e.mult > 1 ? BOT_COLORS[3] : INK, size: u * (0.3 + Math.min(4, e.mult - 1) * 0.035), delay });
+      fx.floaters.push({ x: p.x + (rand() - 0.5) * u * 0.5, y: p.y - u * 0.4, text: `+${e.points}`, life: 0.8, max: 0.8, color: e.mult > 1 ? VIOLET_TEXT : INK, size: u * (0.3 + Math.min(4, e.mult - 1) * 0.035), delay });
       trim(fx.floaters, FX_CAPS.floaters);
       if (delay > 0) {
         fx.ghosts.push({ x: p.x, y: p.y, kind: e.kind, life: delay });
@@ -211,8 +219,8 @@ export function fxEvent(fx: Fx, e: GameEvent, l: Layout, rand: () => number = Ma
       burst(fx, desk.x, desk.y - u * 0.3, '#fffdf8', 3, u * 5, 0, rand, true);
       break;
     case 'dayEnd':
-      fx.banner = { kind: 'dayEnd', day: e.day, life: 2.4, max: 2.4, bonus: e.clean + e.perfect, perfect: e.perfect > 0 };
-      for (let i = 0; i < 4; i++) burst(fx, l.banner.x + (rand() - 0.5) * u * 4, l.banner.y, BOT_COLORS[i], 6, u * 7, 0, rand);
+      fx.banner = { kind: 'dayEnd', day: e.day, life: 2.4, max: 2.4, bonus: e.clean + e.perfect, perfect: e.perfect > 0, late: e.late };
+      if (!e.late) for (let i = 0; i < 4; i++) burst(fx, l.banner.x + (rand() - 0.5) * u * 4, l.banner.y, BOT_COLORS[i], 6, u * 7, 0, rand);
       break;
     case 'over':
       fx.shake = 1;
@@ -228,13 +236,14 @@ export function fxEvent(fx: Fx, e: GameEvent, l: Layout, rand: () => number = Ma
       }
       break;
   }
+  if (fx.calm) fx.shake = fx.flash = fx.glow = fx.confetti = fx.paperRain = 0;
 }
 
 /** Moves the effects `dt` seconds forward and throws away what has finished. */
 export function fxStep(fx: Fx, dt: number, l: Layout, rand: () => number = Math.random) {
   if (!(dt > 0) || !Number.isFinite(dt)) return;
   dt = Math.min(dt, 0.1);
-  fx.t += dt;
+  if (!fx.calm) fx.t += dt;
   const fade = (v: number, per: number) => Math.max(0, v - dt * per);
   fx.shake = fade(fx.shake, 3);
   fx.flash = fade(fx.flash, 2.5);

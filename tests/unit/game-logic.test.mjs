@@ -199,6 +199,22 @@ describe('answering work', () => {
     assert.equal(G.press(s, 1), true);
   });
 
+  test('the confusion lasts long enough that hitting every button does not pay', () => {
+    // Measured with the simulated players: with a shorter confusion, someone hitting eight buttons
+    // a second gets deep into the week. This length is a rule of the game, not a dial of difficulty.
+    assert.ok(G.RULES.lock >= 0.45, `lock ${G.RULES.lock}`);
+    const s = playing([task(1), task(1), later]);
+    G.press(s, 2);
+    G.step(s, 0.1);
+    G.step(s, 0.1);
+    G.step(s, 0.1);
+    G.step(s, 0.1);
+    G.step(s, 0.04);
+    assert.equal(G.press(s, 1), false, '0.44 s after the wrong call the bots are still confused');
+    G.step(s, 0.02);
+    assert.equal(G.press(s, 1), true, 'and at 0.46 s they answer again');
+  });
+
   test('only the piece at the front can be answered', () => {
     const s = playing([task(0), task(2), later]);
     assert.equal(s.pieces.length, 2);
@@ -417,6 +433,28 @@ describe('the days and the week', () => {
     assert.equal(landed.events.find((x) => x.type === 'dayEnd').perfect, 0);
   });
 
+  test('a deadline that reached the desk was missed: the day ends with no bonus and says so', () => {
+    const s = playing([task(0), { at: 0.2, type: 'deadline', cells: [1, 2] }]);
+    G.press(s, 0);
+    const before = s.score;
+    run(s, G.DAYS[0].bossTravel + 0.5);
+    assert.equal(s.phase, 'dayEnd');
+    assert.deepEqual([s.pile + G.RULES.relief, s.late], [3, true], 'three on the pile, one tidied overnight');
+    const e = s.events.find((x) => x.type === 'dayEnd');
+    assert.deepEqual([e.late, e.clean, e.perfect], [true, 0, 0]);
+    assert.equal(s.score, before, 'nothing is paid for a desk that just got the deadline on it');
+    // A job that lands is another matter: the day is still delivered if the deadline is beaten.
+    const jobs = playing([task(0), { at: 8, type: 'deadline', cells: [1] }]);
+    run(jobs, 8.2);
+    G.press(jobs, 1);
+    G.step(jobs, DT);
+    const ok = jobs.events.find((x) => x.type === 'dayEnd');
+    assert.deepEqual([ok.late, ok.clean, ok.perfect], [false, G.RULES.cleanDesk * (G.RULES.pileMax - 1), 0]);
+    // And the next day starts with a clean record.
+    run(s, G.RULES.dayEnd + 0.05);
+    assert.deepEqual([s.phase, s.late], ['intro', false]);
+  });
+
   test('the next day starts after the banner, with a new plan and the streak kept', () => {
     const s = playing([{ type: 'deadline', cells: [1] }]);
     s.combo = 11;
@@ -466,6 +504,43 @@ describe('pause', () => {
       G.step(s, DT);
       assert.notEqual(JSON.stringify(s), frozen, 'and it goes on from where it was');
     }
+  });
+
+  test('coming back from a pause, the work moves at once but calls wait a beat', () => {
+    const s = playing([task(1), task(2), later]);
+    s.charge = 1;
+    run(s, 0.5);
+    assert.equal(G.hidden(s), false);
+    G.setPaused(s, true);
+    assert.equal(G.hidden(s), true, 'a stopped game is not to be read');
+    G.setPaused(s, false);
+    assert.deepEqual([G.hidden(s), s.ready], [false, G.RULES.resume]);
+    assert.ok(G.RULES.resume >= 0.5 && G.RULES.resume <= 1, 'long enough to cost something, short enough not to annoy');
+    const pos = s.pieces[0].pos;
+    const frozen = JSON.stringify({ ...s, events: [] });
+    // Right and wrong calls, and Maestro: nothing happens, and nothing is held against the player.
+    assert.equal(G.press(s, 1), false);
+    assert.equal(G.press(s, 0), false);
+    assert.equal(G.press(s, 'maestro'), false);
+    assert.equal(JSON.stringify({ ...s, events: [] }), frozen);
+    assert.deepEqual(s.events, []);
+    run(s, G.RULES.resume - 0.05);
+    assert.ok(s.pieces[0].pos > pos, 'the work did not wait');
+    assert.equal(G.press(s, 1), false, 'still inside the beat');
+    run(s, 0.1);
+    assert.equal(s.ready, 0);
+    assert.equal(G.press(s, 1), true);
+    // Pausing again in the middle of the beat starts it over: there is no way round it.
+    G.setPaused(s, true);
+    G.setPaused(s, false);
+    run(s, G.RULES.resume / 2);
+    G.setPaused(s, true);
+    G.setPaused(s, false);
+    assert.equal(s.ready, G.RULES.resume);
+    // Un-pausing a game that was not paused costs nothing.
+    run(s, 1);
+    G.setPaused(s, false);
+    assert.equal(s.ready, 0);
   });
 
   test('pausing and resuming changes nothing of how the game unfolds', () => {
@@ -550,7 +625,7 @@ describe('long sessions with every kind of player', () => {
         const out = playOut(G, seed * 104729, make(dice(seed)), {
           watch(s) {
             steps++;
-            for (const key of ['time', 'phaseTime', 'score', 'combo', 'bestCombo', 'pile', 'charge', 'lock', 'hits', 'wrongs', 'landed', 'delegated', 'rng', 'next', 'nextId']) {
+            for (const key of ['time', 'phaseTime', 'score', 'combo', 'bestCombo', 'pile', 'charge', 'lock', 'ready', 'hits', 'wrongs', 'landed', 'delegated', 'rng', 'next', 'nextId']) {
               assert.ok(Number.isFinite(s[key]), `${key} = ${s[key]}`);
             }
             assert.ok(Number.isInteger(s.score) && s.score >= lastScore, 'the score is whole and never goes down');

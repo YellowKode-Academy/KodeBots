@@ -14,6 +14,8 @@ export function fakeCanvas() {
   const texts = [];
   let depth = 0;
   let calls = 0;
+  /** While a test watches, every call is kept with the colors and the font it was made with. */
+  let ops = null;
   const bad = (what) => {
     if (problems.length < 20) problems.push(what);
   };
@@ -45,6 +47,7 @@ export function fakeCanvas() {
       return (...args) => {
         calls++;
         numbers(key, args);
+        ops?.push({ op: key, args, fill: props.fillStyle, stroke: props.strokeStyle, alpha: props.globalAlpha, font: props.font });
         return special[key]?.(...args);
       };
     },
@@ -65,6 +68,9 @@ export function fakeCanvas() {
     takeTexts: () => texts.splice(0),
     depth: () => depth,
     calls: () => calls,
+    /** Starts keeping every call; returns the list, which goes on filling until `unwatch()`. */
+    watch: () => (ops = []),
+    unwatch: () => void (ops = null),
   };
 }
 
@@ -82,10 +88,11 @@ export function readPage() {
  * A page with the game's own elements and a window around it. Nothing here moves by itself: the
  * test calls `frame(ms)` to let that much time pass and draw once.
  */
-export function fakePage({ search = '', languages = ['en-US'], storage = {}, width = 360, height = 640, host = '127.0.0.1', audio = true, share = null, clipboard = null, brokenStorage = false, fineMouse = false } = {}) {
+export function fakePage({ search = '', languages = ['en-US'], storage = {}, width = 360, height = 640, host = '127.0.0.1', protocol = null, audio = true, share = null, clipboard = null, brokenStorage = false, fineMouse = false, lessMotion = false, card = null } = {}) {
   const canvas = fakeCanvas();
   const { tags } = readPage();
-  const page = { now: 1000, raf: null, focused: null, writes: [], timers: [], network: [], audio: { made: 0, notes: 0, suspended: 0, resumed: 0, problems: [] }, shared: [], copied: [] };
+  // `raf` holds every frame callback asked for and not yet run: a page with one loop has exactly one.
+  const page = { now: 1000, raf: [], mostFrames: 0, focused: null, writes: [], timers: [], network: [], audio: { made: 0, notes: 0, suspended: 0, resumed: 0, problems: [] }, shared: [], copied: [] };
   const listen = () => {
     const map = {};
     return { map, addEventListener: (type, fn) => void (map[type] ??= []).push(fn), fire: (type, e = {}) => (map[type] ?? []).forEach((fn) => fn(e)) };
@@ -114,8 +121,15 @@ export function fakePage({ search = '', languages = ['en-US'], storage = {}, wid
       focus: () => void (page.focused = t.id),
       /** A click the way a browser gives it: a disabled button does not get one. */
       click: () => void (!el.disabled && !el.hidden && l.fire('click', {})),
+      /** A finger or a mouse: the press comes first, the click a moment later. */
+      tap: ({ click = true } = {}) => {
+        if (el.disabled || el.hidden) return;
+        l.fire('pointerdown', { button: 0, preventDefault() {} });
+        if (click) l.fire('click', { detail: 1 });
+      },
       getContext: () => canvas.ctx,
-      getBoundingClientRect: () => ({ left: 0, top: 0, width, height }),
+      // The start card sits where the test says; everything else fills the page.
+      getBoundingClientRect: () => (t.id === 'title-card' && card ? { left: card.x, top: card.y, width: card.w, height: card.h } : { left: 0, top: 0, width, height }),
       toDataURL: () => 'data:image/png;base64,AAAA',
     };
     return el;
@@ -179,12 +193,23 @@ export function fakePage({ search = '', languages = ['en-US'], storage = {}, wid
   if (share) navigator.share = async (data) => void page.shared.push(data);
   if (clipboard) navigator.clipboard = { writeText: async (text) => void page.copied.push(text) };
   let intervals = 0;
+  // What the device says about itself; `page.media()` changes an answer and tells who listens.
+  const media = new Map();
+  const ask = (query) => {
+    if (!media.has(query)) {
+      const l = listen();
+      const matches = (fineMouse && query.includes('pointer: fine')) || (lessMotion && query.includes('prefers-reduced-motion'));
+      media.set(query, { matches, media: query, addEventListener: l.addEventListener, fire: l.fire });
+    }
+    return media.get(query);
+  };
   const win = {
     innerWidth: width,
     innerHeight: height,
     devicePixelRatio: 2,
     navigator,
-    location: { search, protocol: host === '127.0.0.1' ? 'http:' : 'https:', hostname: host, origin: `${host === '127.0.0.1' ? 'http' : 'https'}://${host}`, pathname: '/play/index.html' },
+    location: { search, protocol: protocol ?? (host === '127.0.0.1' ? 'http:' : 'https:'), hostname: host, origin: `${protocol ?? (host === '127.0.0.1' ? 'http:' : 'https:')}//${host}`, pathname: '/play/index.html' },
+    performance: { now: () => page.now },
     localStorage: {
       getItem: (key) => {
         if (brokenStorage) throw new Error('storage is blocked');
@@ -196,9 +221,9 @@ export function fakePage({ search = '', languages = ['en-US'], storage = {}, wid
         store[key] = String(value);
       },
     },
-    matchMedia: (query) => ({ matches: fineMouse && query.includes('pointer: fine') }),
+    matchMedia: ask,
     addEventListener: winEvents.addEventListener,
-    requestAnimationFrame: (fn) => ((page.raf = fn), 1),
+    requestAnimationFrame: (fn) => (page.raf.push(fn), (page.mostFrames = Math.max(page.mostFrames, page.raf.length)), page.raf.length),
     setTimeout: (fn, ms) => page.timers.push({ fn, at: page.now + ms }),
     setInterval: (fn, ms) => (page.timers.push({ fn, at: page.now + ms, every: ms, id: ++intervals }), intervals),
     clearInterval: (id) => void (page.timers = page.timers.filter((t) => t.id !== id)),
@@ -227,10 +252,18 @@ export function fakePage({ search = '', languages = ['en-US'], storage = {}, wid
         else page.timers.splice(page.timers.indexOf(t), 1);
         t.fn();
       }
-      const fn = page.raf;
-      page.raf = null;
-      fn?.(page.now);
+      for (const fn of page.raf.splice(0)) fn(page.now);
     },
+    /** The device changes an answer (less motion turned on or off) while the page is open. */
+    media(part, matches) {
+      for (const [query, m] of media) {
+        if (!query.includes(part)) continue;
+        m.matches = matches;
+        m.fire('change', { matches });
+      }
+    },
+    /** Sound loops still running. */
+    loops: () => page.timers.filter((t) => t.every).length,
     frames(n, ms) {
       for (let i = 0; i < n; i++) page.frame(ms);
     },
@@ -241,6 +274,12 @@ export function fakePage({ search = '', languages = ['en-US'], storage = {}, wid
     },
     touch(x, y) {
       elements.get('field').fire('pointerdown', { clientX: x, clientY: y, preventDefault() {} });
+    },
+    /** A key pressed while a button of the page has the keyboard. Returns true when the page took the key for itself. */
+    keyOn(id, code) {
+      let stopped = false;
+      winEvents.fire('keydown', { code, target: elements.get(id), preventDefault: () => (stopped = true) });
+      return stopped;
     },
     blur: () => winEvents.fire('blur'),
     resize(w, h) {

@@ -75,3 +75,36 @@ export function playOut(game, seed, player, { limit = 600, watch } = {}) {
   }
   return { ...game.summary(s), phase: s.phase, steps, state: s };
 }
+
+/**
+ * Someone who uses the pause as thinking time: a look at the job at the front (`look` seconds of
+ * running game), pause, think for as long as they like, come back and call from memory as soon as
+ * calls count again. Never wrong, because the thinking is free.
+ */
+export function pauser({ look = 0.25, maestro = true } = {}) {
+  let seen = 0;
+  let armed = false;
+  return (game, s, dt) => {
+    if (s.phase !== 'play') return;
+    const f = game.front(s);
+    if (!f) {
+      seen = 0;
+      return;
+    }
+    if (armed) {
+      // Back from the pause: the first moment a call counts, it is made.
+      if (s.ready > 0) return;
+      armed = false;
+      seen = 0;
+      const left = s.pieces.reduce((n, p) => n + p.cells.length - p.done, 0);
+      if (maestro && s.charge >= 1 && (f.piece.pos > 0.55 || left >= 6 || f.piece.type === 'deadline')) game.press(s, 'maestro');
+      else game.press(s, f.kind);
+      return;
+    }
+    seen += dt;
+    if (seen < look) return;
+    game.setPaused(s, true);
+    game.setPaused(s, false);
+    armed = true;
+  };
+}

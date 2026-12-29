@@ -14,10 +14,40 @@ import { LANG_TAG, nextLang, pickLang, say, type Lang } from './texts';
 export const PROJECT_URL = 'https://github.com/YellowKode-Academy/KodeBots';
 export const BEST_KEY = 'kodebots.game.best';
 export const MUTE_KEY = 'kodebots.game.mute';
-/** How long the ending screen ignores keys and taps: the last frantic call must not restart the game. */
-const END_GUARD = 700;
+/** The ending card waits this long, so the player sees what landed (or the confetti) before it covers the desk. */
+export const END_DELAY = 800;
+/** How long the ending card ignores keys and taps: the last frantic call must not restart the game. */
+export const END_GUARD = 500;
+/**
+ * A frame moves the game by the time it really took, in steps this small, up to CATCH_UP seconds.
+ * A phone that draws four pictures a second still plays at the speed of the clock (a slow device
+ * is not an easier game); anything longer than that, a tab that slept or a long hitch, is dropped,
+ * so the game never jumps forward.
+ */
+const SUB_STEP = 1 / 30;
+const CATCH_UP = 0.25;
 
-type Screen = 'title' | 'play' | 'paused' | 'end';
+type Screen = 'title' | 'play' | 'paused' | 'ending' | 'end';
+
+/**
+ * The link worth sending with a score: the game's own address only when it is a public page
+ * (https and a host with a dotted name), without its query. Anything else, this computer, an
+ * address of the house or of the office, a bare machine name, gives the project instead.
+ */
+export function shareUrl(loc: { protocol?: string; hostname?: string; origin?: string; pathname?: string } | null | undefined): string {
+  try {
+    const host = String(loc?.hostname ?? '').toLowerCase();
+    const labels = host.split('.');
+    const named = labels.length >= 2 && labels.every((part) => /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/.test(part));
+    const tld = labels[labels.length - 1];
+    // A last part made of letters rules out number addresses; these endings never leave a local network.
+    const inside = !/^[a-z]{2,}$/.test(tld) || ['local', 'localhost', 'internal', 'intranet', 'lan', 'home', 'corp', 'test', 'invalid', 'localdomain'].includes(tld);
+    if (loc?.protocol === 'https:' && named && !inside && loc.origin && loc.pathname) return loc.origin + loc.pathname;
+  } catch {
+    // fall through
+  }
+  return PROJECT_URL;
+}
 
 export interface Game {
   /** For the tests: the state the page is running. */
@@ -31,6 +61,12 @@ export function mount(win: Window & typeof globalThis, doc: Document): Game | nu
   const ctx = canvas?.getContext('2d');
   if (!canvas || !ctx) return null;
   ensureRoundRect(ctx);
+  // The page says "could not start" until this line runs (a page opened as a file never gets here).
+  const boot = doc.getElementById('boot');
+  if (boot) boot.hidden = true;
+  // The buttons at the top wait hidden in the page: without the program they would do nothing.
+  const bar = doc.getElementById('bar');
+  if (bar) bar.hidden = false;
 
   const store = {
     get(key: string): string | null {
@@ -66,17 +102,30 @@ export function mount(win: Window & typeof globalThis, doc: Document): Game | nu
   let ended: { result: Summary; record: boolean; at: number } | null = null;
   let last = 0;
   let clock = 0;
-  /** Someone who asked their device for less motion gets no shake and no flashes. */
-  let calm = false;
+  /** When the ending card came up. */
+  let cardAt = 0;
 
   const view = createView(lang);
   const sound = new Sound(win);
   sound.setMuted(muted);
   try {
     view.keys = win.matchMedia('(hover: hover) and (pointer: fine)').matches;
-    calm = win.matchMedia('(prefers-reduced-motion: reduce)').matches;
   } catch {
     view.keys = false;
+  }
+  // Someone who asked their device for less motion gets none of the shaking, flashing, pulsing and
+  // confetti, also when they change the setting with the game open.
+  try {
+    const less = win.matchMedia('(prefers-reduced-motion: reduce)');
+    fx.calm = less.matches;
+    const changed = (e: { matches: boolean }) => {
+      fx.calm = e.matches;
+      if (fx.calm) fx.shake = fx.flash = fx.glow = fx.confetti = fx.paperRain = 0;
+    };
+    if (typeof less.addEventListener === 'function') less.addEventListener('change', changed);
+    else (less as unknown as { addListener?: (fn: typeof changed) => void }).addListener?.(changed);
+  } catch {
+    // An old browser without the question: full motion.
   }
 
   const els = {
@@ -95,10 +144,17 @@ export function mount(win: Window & typeof globalThis, doc: Document): Game | nu
     endScore: $('end-score'),
     endBest: $('end-best'),
     endCombo: $('end-combo'),
+    endTip: $('end-tip'),
+    announce: $('announce'),
+    card: $('title-card'),
   };
 
   const fmt = (n: number) => n.toLocaleString(LANG_TAG[lang]);
-  const screen = (): Screen => (game.phase === 'ready' ? 'title' : game.phase === 'over' || game.phase === 'won' ? 'end' : game.paused ? 'paused' : 'play');
+  const screen = (): Screen => {
+    if (game.phase === 'ready') return 'title';
+    if (game.phase === 'over' || game.phase === 'won') return ended && clock - ended.at >= END_DELAY ? 'end' : 'ending';
+    return game.paused ? 'paused' : 'play';
+  };
 
   function texts() {
     doc.documentElement.lang = LANG_TAG[lang];
@@ -110,7 +166,8 @@ export function mount(win: Window & typeof globalThis, doc: Document): Game | nu
       el.setAttribute('title', text);
     }
     els.lang.textContent = lang.toUpperCase();
-    els.mute.setAttribute('aria-pressed', String(muted));
+    // The button is "Sound": pressed means the sound is on.
+    els.mute.setAttribute('aria-pressed', String(!muted));
     els.mute.classList.toggle('off', muted);
     view.lang = lang;
     if (ended) {
@@ -120,7 +177,19 @@ export function mount(win: Window & typeof globalThis, doc: Document): Game | nu
       els.endBest.textContent = record ? say(lang, 'newBest') : `${say(lang, 'best')}: ${fmt(best)}`;
       els.endBest.classList.toggle('record', record);
       els.endCombo.textContent = say(lang, 'comboBest', { n: result.bestCombo });
+      // A game that scored nothing was not understood: the card repeats the one rule.
+      if (els.endTip) els.endTip.hidden = result.score > 0;
     }
+  }
+
+  /** Where the start card sits over the picture, in the picture's own measures. */
+  function measure() {
+    if (!els.card || game.phase !== 'ready') return void (view.cover = null);
+    const box = canvas.getBoundingClientRect();
+    const r = els.card.getBoundingClientRect();
+    const kx = l.w / (box.width || l.w);
+    const ky = l.h / (box.height || l.h);
+    view.cover = { x: (r.left - box.left) * kx, y: (r.top - box.top) * ky, w: r.width * kx, h: r.height * ky };
   }
 
   function resize() {
@@ -150,7 +219,10 @@ export function mount(win: Window & typeof globalThis, doc: Document): Game | nu
     if (now === 'title') els.play.focus();
     else if (now === 'paused') els.resume.focus();
     else if (now === 'play') canvas.focus();
-    else {
+    else if (now === 'end') {
+      cardAt = clock;
+      // Said aloud by a screen reader when the card comes up: focus goes to a button, not to the result.
+      if (els.announce && ended) els.announce.textContent = `${els.endTitle.textContent}. ${say(lang, 'score')}: ${fmt(ended.result.score)}.`;
       els.again.disabled = true;
       win.setTimeout(() => {
         els.again.disabled = false;
@@ -162,8 +234,11 @@ export function mount(win: Window & typeof globalThis, doc: Document): Game | nu
   function begin() {
     sound.unlock();
     game = createGame((Date.now() ^ Math.floor(Math.random() * 0x100000000)) | 0);
+    const calm = fx.calm;
     fx = createFx();
+    fx.calm = calm;
     view.hops = [0, 0, 0, 0];
+    view.cover = null;
     ended = null;
     start(game);
     sound.hold(false);
@@ -199,7 +274,6 @@ export function mount(win: Window & typeof globalThis, doc: Document): Game | nu
   function collect() {
     for (const e of game.events.splice(0)) {
       fxEvent(fx, e, l);
-      if (calm) fx.shake = fx.flash = fx.glow = 0;
       if (e.type === 'day') sound.music(true, e.day);
       else if (e.type === 'hit') sound.hit(e.kind, e.combo, e.by === 'maestro' ? 0.12 + e.order * 0.07 : 0);
       else if (e.type === 'wrong') sound.wrong();
@@ -219,19 +293,20 @@ export function mount(win: Window & typeof globalThis, doc: Document): Game | nu
   }
 
   function frame(now: number) {
-    const dt = last ? Math.min(0.1, Math.max(0, (now - last) / 1000)) : 0;
+    const dt = last ? Math.min(CATCH_UP, Math.max(0, (now - last) / 1000)) : 0;
     last = now;
     clock = now;
     if (!doc.hidden) {
       const frozen = game.paused;
-      if (!frozen) {
-        // One step per frame, as long as the frame took: smooth on any screen, and a frame that
-        // took too long is cut short (the game slows down, it never jumps forward).
-        step(game, dt);
+      // The time the frame took, in small steps: the same game on a fast screen and on a slow phone.
+      for (let left = dt; left > 1e-6 && !game.paused; left -= SUB_STEP) {
+        const part = Math.min(left, SUB_STEP);
+        step(game, part);
         collect();
-        fxStep(fx, dt, l);
+        fxStep(fx, part, l);
       }
       sync();
+      if (shown === 'title') measure();
       draw(ctx!, game, l, fx, view, frozen ? 0 : dt);
     }
     win.requestAnimationFrame(frame);
@@ -249,22 +324,10 @@ export function mount(win: Window & typeof globalThis, doc: Document): Game | nu
     texts();
   }
 
-  /** The link worth sending: the game itself when it is on the web, the project otherwise. */
-  function shareUrl(): string {
-    try {
-      const { protocol, hostname, origin, pathname } = win.location;
-      const local = /^(localhost$|127\.|0\.0\.0\.0$|\[?::1\]?$|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(hostname) || hostname.endsWith('.local');
-      if ((protocol === 'https:' || protocol === 'http:') && hostname && !local) return origin + pathname;
-    } catch {
-      // fall through
-    }
-    return PROJECT_URL;
-  }
-
   async function share() {
     if (!ended) return;
     const text = say(lang, 'shareText', { score: fmt(ended.result.score) });
-    const url = shareUrl();
+    const url = shareUrl(win.location);
     const nav = win.navigator;
     if (typeof nav.share === 'function') {
       try {
@@ -283,7 +346,7 @@ export function mount(win: Window & typeof globalThis, doc: Document): Game | nu
     }
   }
 
-  const guarded = () => !!ended && clock - ended.at < END_GUARD;
+  const guarded = () => screen() === 'ending' || (!!ended && clock - cardAt < END_GUARD);
 
   win.addEventListener('keydown', (e: KeyboardEvent) => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
@@ -295,16 +358,16 @@ export function mount(win: Window & typeof globalThis, doc: Document): Game | nu
     const tag = (e.target as HTMLElement | null)?.tagName;
     const onControl = tag === 'BUTTON' || tag === 'A';
     const confirm = cmd === 'go' || (typeof cmd === 'object' && cmd.press === 'maestro' && e.code === 'Space');
+    // Enter or space on a button already presses it, in the middle of a game too: leave that to the browser.
+    if (onControl && confirm) return;
+    if (cmd === 'mute') return setMuted(!muted);
+    if (cmd === 'lang') return setLang(nextLang(lang));
     if (now === 'play') {
       if (cmd === 'pause') pause(true);
-      else if (cmd === 'mute') setMuted(!muted);
       else if (typeof cmd === 'object') act(cmd.press);
       e.preventDefault();
       return;
     }
-    if (cmd === 'mute') return setMuted(!muted);
-    // Enter or space on a button already presses it: leave that to the browser.
-    if (onControl && confirm) return;
     if (now === 'paused' && (cmd === 'pause' || confirm)) {
       pause(false);
       e.preventDefault();
@@ -332,16 +395,38 @@ export function mount(win: Window & typeof globalThis, doc: Document): Game | nu
   });
   els.restart.addEventListener('click', begin);
   els.resume.addEventListener('click', () => pause(false));
-  els.pause.addEventListener('click', () => {
+  /**
+   * The three small buttons answer the finger going down, like the bots do: on a phone the click
+   * that should follow a touch sometimes never comes (right after a swipe on the game, for one).
+   * The click still works on its own, for the keyboard and for a screen reader, and the pair of
+   * them counts once.
+   */
+  function tap(el: HTMLElement, run: () => void) {
+    let downAt = -Infinity;
+    const now = () => (typeof win.performance?.now === 'function' ? win.performance.now() : Date.now());
+    el.addEventListener('pointerdown', (e: PointerEvent) => {
+      if (e.button) return; // only the main button of a mouse
+      downAt = now();
+      run();
+    });
+    el.addEventListener('click', () => {
+      if (now() - downAt < 700) return void (downAt = -Infinity);
+      run();
+    });
+    // A mouse press must not take the keyboard away from the game: space would press this button.
+    el.addEventListener('mousedown', (e: Event) => e.preventDefault());
+  }
+  tap(els.pause, () => {
+    if (screen() !== 'play' && screen() !== 'paused') return;
     pause(!game.paused);
     if (!game.paused) canvas.focus();
   });
-  els.mute.addEventListener('click', () => {
+  tap(els.mute, () => {
     sound.unlock();
     setMuted(!muted);
     if (screen() === 'play') canvas.focus();
   });
-  els.lang.addEventListener('click', () => {
+  tap(els.lang, () => {
     setLang(nextLang(lang));
     if (screen() === 'play') canvas.focus();
   });

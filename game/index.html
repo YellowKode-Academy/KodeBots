@@ -12,8 +12,14 @@
   <body>
     <div id="game">
       <canvas id="field" tabindex="0" role="application" data-k-label="field"></canvas>
+      <!-- Shown only when the game's program never started (a page opened as a file, a script that
+           was blocked): the program hides it as its first act. English, because the three languages
+           come with the program. -->
+      <p id="boot">The game did not start. It needs to be opened from a web address: a browser does not run it from a file on the computer. <a href="https://github.com/YellowKode-Academy/KodeBots" target="_blank" rel="noopener noreferrer">KodeBots on GitHub</a></p>
+      <!-- Read aloud by a screen reader when a game ends. -->
+      <p id="announce" class="sr" role="status" aria-live="polite"></p>
 
-      <div id="bar">
+      <div id="bar" hidden>
         <button id="lang" type="button" data-k-label="language">EN</button>
         <button id="mute" type="button" data-k-label="sound" aria-pressed="false">
           <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -31,7 +37,7 @@
       </div>
 
       <section id="title" class="screen" hidden>
-        <div class="card">
+        <div class="card" id="title-card">
           <h1 data-k="name">Delegate!</h1>
           <p data-k="tagline"></p>
           <button id="play" class="primary" type="button" data-k="play">Play</button>
@@ -39,9 +45,9 @@
         </div>
       </section>
 
-      <section id="paused" class="screen dim" hidden>
+      <section id="paused" class="screen dim" role="dialog" aria-modal="true" aria-labelledby="paused-title" hidden>
         <div class="card">
-          <h2 data-k="paused">Paused</h2>
+          <h2 id="paused-title" data-k="paused">Paused</h2>
           <div class="actions">
             <button id="resume" class="primary" type="button" data-k="resume">Continue</button>
             <button id="restart" type="button" data-k="restart">Start over</button>
@@ -49,21 +55,28 @@
         </div>
       </section>
 
-      <section id="end" class="screen dim" hidden>
+      <section id="end" class="screen dim" role="dialog" aria-modal="true" aria-labelledby="end-title" hidden>
         <div class="card">
-          <h2 id="end-title"></h2>
-          <div class="score"><span data-k="score">Score</span><strong id="end-score">0</strong></div>
-          <p class="stats"><span id="end-best"></span><span id="end-combo"></span></p>
-          <div class="actions">
-            <button id="again" class="primary" type="button" data-k="again">Play again</button>
-            <button id="share" type="button" data-k="share">Share</button>
+          <div class="result">
+            <h2 id="end-title"></h2>
+            <div class="score"><span data-k="score">Score</span><strong id="end-score">0</strong></div>
+            <p class="stats"><span id="end-best"></span><span id="end-combo"></span></p>
+            <p id="end-tip" class="tip" data-k="tip" hidden></p>
+            <div class="actions">
+              <button id="again" class="primary" type="button" data-k="again">Play again</button>
+              <button id="share" type="button" data-k="share">Share</button>
+            </div>
           </div>
-          <p class="about" data-k="about"></p>
-          <a id="link" href="https://github.com/YellowKode-Academy/KodeBots" target="_blank" rel="noopener noreferrer" data-k="link">See KodeBots on GitHub</a>
+          <div class="more">
+            <p class="about" data-k="about"></p>
+            <a id="link" href="https://github.com/YellowKode-Academy/KodeBots" target="_blank" rel="noopener noreferrer" data-k="link">See KodeBots on GitHub</a>
+          </div>
         </div>
       </section>
     </div>
-    <noscript><p class="noscript" data-k="noscript">This game needs JavaScript.</p></noscript>
+    <noscript>
+      <p class="noscript" data-k="noscript">This game needs JavaScript.</p>
+    </noscript>
     <script type="module" src="./main.ts"></script>
   </body>
 </html>

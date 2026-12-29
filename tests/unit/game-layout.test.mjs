@@ -75,6 +75,57 @@ describe('every screen', () => {
     assert.deepEqual([[640, 360], [844, 390], [915, 412]].map((s) => vertical(...s)), [false, false, false]);
   });
 
+  test('on a very wide window the track stays over the bots instead of running from wall to wall', () => {
+    for (const [w, h] of [[2560, 500], [1366, 500], [2000, 300], [3000, 400]]) {
+      const l = L.layout(w, h);
+      assert.equal(l.vertical, false, `${w}x${h}`);
+      const row = l.pads[3].x + l.pads[3].w - l.pads[0].x;
+      assert.ok(L.trackLength(l) <= row + l.unit * 1.6, `${w}x${h}: a track of ${Math.round(L.trackLength(l))} over a row of ${Math.round(row)}`);
+      assert.ok(l.track.x0 >= l.pads[0].x - l.unit * 1.5 && l.track.x1 <= l.pads[3].x + l.pads[3].w + l.unit * 1.5, 'between the first bot and the last');
+    }
+    // A phone lying down is narrower than that: its track still uses the width it has.
+    const phone = L.layout(640, 360);
+    assert.ok(L.trackLength(phone) >= 640 - phone.unit * 3);
+  });
+
+  test('the score and the week are written larger on a large screen, and as on a phone on a phone', () => {
+    for (const [w, h] of [[360, 640], [320, 568], [640, 360], [844, 390], [412, 915]]) assert.deepEqual([L.layout(w, h).hud, L.layout(w, h).top], [1, 52], `${w}x${h}`);
+    // In the order of their shorter side, which is what decides.
+    const sizes = [[1366, 700], [768, 1024], [1920, 1080], [3840, 2160]].map(([w, h]) => L.layout(w, h).hud);
+    for (let i = 1; i < sizes.length; i++) assert.ok(sizes[i] >= sizes[i - 1] && sizes[i] > 1, String(sizes));
+    assert.ok(sizes[2] >= 1.5 && sizes[3] <= 1.75, String(sizes));
+    for (const [w, h] of [[1920, 1080], [3840, 2160]]) assert.equal(L.layout(w, h).top, 52 * L.layout(w, h).hud, 'the room kept for it grows with it');
+  });
+
+  test('the example jobs of the start screen keep clear of the start card', () => {
+    const below = (p, cover) => p.y - p.r >= cover.y + cover.h;
+    for (const [w, h] of [[320, 568], [360, 640], [390, 844], [768, 1024], [1366, 700]]) {
+      const l = L.layout(w, h);
+      const usual = L.exampleSpots(l, null);
+      assert.equal(usual.length, 3);
+      for (const p of usual) assert.equal(p.r, l.unit * 0.38);
+      assert.ok(usual[0].y < usual[1].y && usual[1].y < usual[2].y && usual[2].y < L.trackPoint(l, 0.9).y, 'in a row, before the desk');
+      // A card that ends above them changes nothing.
+      assert.deepEqual(L.exampleSpots(l, { x: 10, y: 58, w: l.w - 20, h: 40 }), usual);
+      // A card that comes down over the first one pushes the three below it, smaller if need be.
+      const cover = { x: 10, y: 58, w: l.w - 20, h: usual[0].y + 10 - 58 };
+      const moved = L.exampleSpots(l, cover);
+      for (const p of moved) assert.ok(below(p, cover) && p.r >= l.unit * 0.22 && p.r <= l.unit * 0.38, `${w}x${h}`);
+      assert.ok(moved[2].y <= usual[2].y + 0.001, 'never past the desk');
+      for (let i = 1; i < 3; i++) assert.ok(moved[i].y - moved[i - 1].y >= moved[i].r * 2, 'and they do not touch');
+      // A card beside the track is not in the way.
+      assert.deepEqual(L.exampleSpots(l, { x: 0, y: 0, w: l.track.x0 - l.unit, h: l.h }), usual);
+    }
+    // Lying down: a strip above the track leaves them where they are; a card that reaches the track sends them to its right.
+    const l = L.layout(844, 390);
+    const usual = L.exampleSpots(l, null);
+    assert.deepEqual(L.exampleSpots(l, { x: 60, y: 52, w: 720, h: l.track.y0 - 52 - l.unit * 0.5 }), usual);
+    const side = { x: 14, y: 52, w: 380, h: 300 };
+    for (const p of L.exampleSpots(l, side)) assert.ok(p.x - p.r >= side.x + side.w && p.x < L.trackPoint(l, 0.9).x);
+    // A card over everything, or numbers that are not numbers: the usual places, never a crash.
+    for (const cover of [{ x: 0, y: 0, w: 9999, h: 9999 }, { x: NaN, y: 0, w: 10, h: 10 }, { x: 0, y: 0, w: -5, h: 10 }, {}]) assert.deepEqual(L.exampleSpots(l, cover), usual);
+  });
+
   test('a size that makes no sense still gives a layout', () => {
     for (const [w, h] of [[0, 0], [NaN, 500], [500, undefined], [-300, -300], [Infinity, 100], [1e9, 1e9], ['360', '640']]) {
       const l = L.layout(w, h);
@@ -136,8 +187,8 @@ describe('the keyboard', () => {
     assert.deepEqual(['Space', 'ArrowUp', 'KeyW', 'Digit4', 'Numpad4'].map(press), Array(5).fill('maestro'));
   });
 
-  test('P and Escape pause, M is the sound, Enter starts', () => {
-    assert.deepEqual(['KeyP', 'Escape', 'KeyM', 'Enter', 'NumpadEnter'].map((c) => L.keyCommand(c)), ['pause', 'pause', 'mute', 'go', 'go']);
+  test('P and Escape pause, M is the sound, L is the language, Enter starts', () => {
+    assert.deepEqual(['KeyP', 'Escape', 'KeyM', 'KeyL', 'Enter', 'NumpadEnter'].map((c) => L.keyCommand(c)), ['pause', 'pause', 'mute', 'lang', 'go', 'go']);
   });
 
   test('any other key is nothing, including names every object has', () => {

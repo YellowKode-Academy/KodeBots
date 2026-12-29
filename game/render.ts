@@ -4,15 +4,21 @@
  */
 import { Bot, makeDef } from '../src/bot';
 import { BOT_COLORS, BOT_NAMES, botSpot, INK, type Fx } from './fx';
-import { KEY_HINTS, trackPoint, type Layout } from './layout';
-import { DAYS, front, multiplier, RULES, toCome, type Kind, type Piece, type State } from './logic';
+import { exampleSpots, KEY_HINTS, trackPoint, type Layout, type Rect } from './layout';
+import { DAYS, front, hidden, multiplier, RULES, toCome, type Kind, type Piece, type State } from './logic';
 import { LANG_TAG, say, type Lang } from './texts';
 
 const FONT = '"Nunito Variable", system-ui, -apple-system, "Segoe UI", sans-serif';
-const MONO = 'ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace';
 const DARK: readonly string[] = ['#20897f', '#b38d2a', '#b34e66', '#4b37b3'];
 const PAPER = '#fffdf8';
 const RED = '#e5484d';
+/** The wall behind everything. */
+export const WALL = '#f5efe4';
+/**
+ * Colors of the small writing: each one reads at 4.5 to 1 or better where it is used (the first
+ * four on the wall, the last two under white letters). tests/unit/game-screen.test.mjs measures it.
+ */
+export const TEXT = { ink: INK, muted: '#5d5568', violet: '#5a3ff0', gold: '#8a6200', green: '#25774b', badge: '#c2353b' } as const;
 const SHAPES = ['blob', 'hex', 'squircle', 'squircle'] as const;
 const IDS = ['lupa', 'byte', 'tinta', 'maestro'];
 const TAU = Math.PI * 2;
@@ -28,6 +34,8 @@ export interface View {
   hops: number[];
   /** Screen size the bots were last placed for. */
   placed: string;
+  /** The part of the picture under the start card, so the example jobs are drawn clear of it. */
+  cover: Rect | null;
 }
 
 export function createView(lang: Lang): View {
@@ -36,7 +44,7 @@ export function createView(lang: Lang): View {
     bot.crown = i === 3;
     return bot;
   });
-  return { lang, keys: false, bots, hops: [0, 0, 0, 0], placed: '' };
+  return { lang, keys: false, bots, hops: [0, 0, 0, 0], placed: '', cover: null };
 }
 
 /**
@@ -182,7 +190,7 @@ function eyes(c: Ctx, x: number, y: number, r: number, gap: number, angry: boole
 }
 
 function drawBackground(c: Ctx, l: Layout, fx: Fx) {
-  c.fillStyle = '#f5efe4';
+  c.fillStyle = WALL;
   c.fillRect(0, 0, l.w, l.h);
   // The floor where the bots stand.
   const floor = l.pads[0].y;
@@ -298,7 +306,7 @@ function drawInbox(c: Ctx, l: Layout, s: State, fx: Fx) {
   c.fillStyle = '#56506a';
   rr(c, x - w / 2, y - h * 0.42, w, h * 0.3, u * 0.2);
   c.fill();
-  const f = front(s);
+  const f = hidden(s) ? null : front(s);
   const look = f ? trackPoint(l, f.piece.pos) : trackPoint(l, 1);
   const d = Math.hypot(look.x - x, look.y - y) || 1;
   eyes(c, x, y - h * 0.04, u * 0.13, u * 0.3, true, (look.x - x) / d, (look.y - y) / d);
@@ -311,14 +319,14 @@ function drawInbox(c: Ctx, l: Layout, s: State, fx: Fx) {
   if (n > 0) {
     const bx = x + w * 0.46;
     const by = y - h * 0.44;
-    c.fillStyle = RED;
+    c.fillStyle = TEXT.badge;
     c.beginPath();
-    c.arc(bx, by, u * 0.27, 0, TAU);
+    c.arc(bx, by, u * 0.29, 0, TAU);
     c.fill();
     c.fillStyle = '#fff';
     c.textAlign = 'center';
     c.textBaseline = 'middle';
-    fit(c, String(n), u * 0.42, u * 0.3, 900);
+    fit(c, String(n), u * 0.46, Math.max(11, u * 0.32), 900);
     c.fillText(String(n), bx, by + u * 0.01);
   }
 }
@@ -423,8 +431,10 @@ function drawDesk(c: Ctx, l: Layout, s: State, fx: Fx) {
 function drawSheet(c: Ctx, l: Layout, p: Piece, x: number, y: number, isFront: boolean, t: number) {
   const u = l.unit;
   const n = p.cells.length;
-  const long = n * u * 0.5 + u * 0.3;
-  const short = u * 0.78;
+  // Each job is large enough to read from the other end of the track, on a phone too.
+  const pitch = u * 0.66;
+  const long = n * pitch + u * 0.3;
+  const short = u * 0.94;
   const w = l.vertical ? long : short;
   const h = l.vertical ? short : long;
   c.fillStyle = 'rgba(42, 34, 51, 0.16)';
@@ -452,7 +462,7 @@ function drawSheet(c: Ctx, l: Layout, p: Piece, x: number, y: number, isFront: b
   }
   c.stroke();
   for (let i = 0; i < n; i++) {
-    const d = (i - (n - 1) / 2) * u * 0.5;
+    const d = (i - (n - 1) / 2) * pitch;
     const cx = l.vertical ? x + d : x;
     const cy = l.vertical ? y : y + d;
     if (i < p.done) {
@@ -466,7 +476,7 @@ function drawSheet(c: Ctx, l: Layout, p: Piece, x: number, y: number, isFront: b
       c.lineTo(cx + u * 0.1, cy - u * 0.08);
       c.stroke();
     } else {
-      drawJob(c, cx, cy, u * (i === p.done ? 0.23 : 0.19), p.cells[i], isFront && i === p.done, t);
+      drawJob(c, cx, cy, u * (i === p.done ? 0.3 : 0.26), p.cells[i], isFront && i === p.done, t);
     }
   }
 }
@@ -476,7 +486,7 @@ function drawDeadline(c: Ctx, l: Layout, p: Piece, x: number, y: number, isFront
   const u = l.unit;
   const r = u * 0.72;
   const n = p.cells.length;
-  const ring = u * 1.3;
+  const ring = u * 1.34;
   const angle = (i: number) => -Math.PI / 2 + (i / n) * TAU;
   const shake = Math.sin(t * 30) * u * 0.015 * (0.4 + p.pos);
   c.save();
@@ -523,7 +533,7 @@ function drawDeadline(c: Ctx, l: Layout, p: Piece, x: number, y: number, isFront
   c.restore();
   for (let i = n - 1; i >= p.done; i--) {
     const a = angle(i);
-    drawJob(c, x + Math.cos(a) * ring, y + Math.sin(a) * ring, u * (i === p.done ? 0.27 : 0.2), p.cells[i], isFront && i === p.done, t);
+    drawJob(c, x + Math.cos(a) * ring, y + Math.sin(a) * ring, u * (i === p.done ? 0.3 : 0.24), p.cells[i], isFront && i === p.done, t);
   }
 }
 
@@ -567,12 +577,11 @@ function drawHint(c: Ctx, l: Layout, from: { x: number; y: number }, kind: numbe
   c.restore();
 }
 
-function drawHints(c: Ctx, l: Layout, s: State, fx: Fx) {
+function drawHints(c: Ctx, l: Layout, s: State, fx: Fx, view: View) {
   if (s.phase === 'ready') {
     // Before the first game: one job of each kind, each tied to its bot.
-    ([0, 1, 2] as Kind[]).forEach((k) => {
-      const p = trackPoint(l, 0.56 + k * 0.14);
-      drawJob(c, p.x, p.y, l.unit * 0.38, k);
+    exampleSpots(l, view.cover).forEach((p, k) => {
+      drawJob(c, p.x, p.y, p.r, k as Kind);
       drawHint(c, l, p, k, fx.t);
     });
     return;
@@ -580,16 +589,18 @@ function drawHints(c: Ctx, l: Layout, s: State, fx: Fx) {
   const f = front(s);
   if (s.phase !== 'play' || !f) return;
   if (s.day === 0 && s.hits + s.delegated < 5) drawHint(c, l, trackPoint(l, f.piece.pos), f.kind, fx.t);
-  // The first time Maestro is ready and something large arrives, the line points at him.
-  else if (s.charge >= 1 && s.delegated === 0 && f.piece.type !== 'task') drawHint(c, l, trackPoint(l, f.piece.pos), 3, fx.t);
+  // Until Maestro has been called once in this game, the line points at him whenever he is ready:
+  // without him the last days are too much for someone new.
+  else if (s.charge >= 1 && s.delegated === 0) drawHint(c, l, trackPoint(l, f.piece.pos), 3, fx.t);
 }
 
 function drawPads(c: Ctx, l: Layout, s: State, fx: Fx, view: View, dt: number) {
   const u = l.unit;
-  const f = front(s);
+  // While the work is hidden nothing may give the front of the line away: not a look, not a glow.
+  const f = hidden(s) ? null : front(s);
   const target = f ? trackPoint(l, f.piece.pos) : null;
   const size = `${l.w}x${l.h}`;
-  const confused = s.phase === 'play' && s.lock > 0;
+  const confused = s.phase === 'play' && (s.lock > 0 || s.ready > 0);
   for (let i = 0; i < 4; i++) {
     const r = l.pads[i];
     const bot = view.bots[i];
@@ -661,14 +672,14 @@ function drawPads(c: Ctx, l: Layout, s: State, fx: Fx, view: View, dt: number) {
     c.textAlign = 'center';
     c.textBaseline = 'alphabetic';
     const word = say(view.lang, i === 3 ? 'maestro' : `kind${i}`);
-    const px = fit(c, word, r.w - m * 2 - 8, Math.max(10, Math.min(14, r.h * 0.11)), 800);
+    const px = fit(c, word, r.w - m * 2 - 8, Math.max(11, Math.min(15 * l.hud, r.h * 0.11)), 800);
     c.fillStyle = INK;
-    c.globalAlpha = 0.72;
+    c.globalAlpha = 0.88;
     c.fillText(word, r.x + r.w / 2, r.y + r.h - m - Math.max(5, px * 0.5));
     c.globalAlpha = 1;
 
     if (view.keys) {
-      const k = Math.max(16, Math.min(22, r.w * 0.2));
+      const k = Math.max(18, Math.min(24 * l.hud, r.w * 0.2));
       c.fillStyle = 'rgba(255, 253, 248, 0.9)';
       c.strokeStyle = 'rgba(42, 34, 51, 0.25)';
       c.lineWidth = 1;
@@ -686,12 +697,13 @@ function drawPads(c: Ctx, l: Layout, s: State, fx: Fx, view: View, dt: number) {
   view.placed = size;
 
   if (fx.bubble > 0) {
-    // What the orchestrator of the real product writes at the end of an answer to hand work out.
+    // Maestro says what he just did, in the player's language. (In the real product the
+    // orchestrator ends an answer with a `delegar` block; here a plain word says it.)
     const spot = botSpot(l, 3);
-    const text = '```delegar';
+    const text = say(view.lang, 'handed');
     c.textAlign = 'center';
     c.textBaseline = 'middle';
-    const px = fit(c, text, l.pads[3].w * 1.3, Math.max(11, u * 0.26), 700, MONO);
+    const px = fit(c, text, l.pads[3].w * 1.3, Math.max(12, u * 0.28), 900);
     const bw = c.measureText(text).width + px * 1.2;
     const bx = Math.min(l.w - bw / 2 - 6, spot.x);
     const by = l.pads[3].y - px * 0.9;
@@ -699,9 +711,28 @@ function drawPads(c: Ctx, l: Layout, s: State, fx: Fx, view: View, dt: number) {
     c.fillStyle = INK;
     rr(c, bx - bw / 2, by - px, bw, px * 2, px * 0.6);
     c.fill();
-    c.fillStyle = '#c9f7d0';
+    c.fillStyle = PAPER;
     c.fillText(text, bx, by + 1);
     c.globalAlpha = 1;
+  }
+
+  if (s.ready > 0 && !s.paused && s.phase !== 'over' && s.phase !== 'won') {
+    // Back from a pause: the work already moves, and this says when the calls count again.
+    const text = say(view.lang, 'ready');
+    const y = l.pads[0].y;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    const px = fit(c, text, l.w - 48, Math.max(14, u * 0.34), 900);
+    const bw = c.measureText(text).width + px * 1.6;
+    const left = Math.max(0, Math.min(1, s.ready / RULES.resume));
+    c.fillStyle = INK;
+    rr(c, l.w / 2 - bw / 2, y - px * 1.05, bw, px * 2.1, px * 1.05);
+    c.fill();
+    c.fillStyle = BOT_COLORS[1];
+    rr(c, l.w / 2 - bw / 2 + px * 0.6, y + px * 0.62, (bw - px * 1.2) * left, px * 0.16, px * 0.08);
+    c.fill();
+    c.fillStyle = PAPER;
+    c.fillText(text, l.w / 2, y - px * 0.08);
   }
 }
 
@@ -755,42 +786,47 @@ function drawEffects(c: Ctx, l: Layout, fx: Fx) {
 
 function drawHud(c: Ctx, l: Layout, s: State, fx: Fx, view: View) {
   const tag = LANG_TAG[view.lang];
+  // Everything here grows with the screen: what reads well on a phone is a speck on a monitor.
+  const k = l.hud;
+  const x0 = 14 * k;
   c.textAlign = 'left';
   c.textBaseline = 'alphabetic';
+  c.fillStyle = TEXT.muted;
+  c.font = `800 ${12 * k}px ${FONT}`;
+  c.fillText(say(view.lang, 'score').toUpperCase(), x0, 18 * k);
   c.fillStyle = INK;
-  c.globalAlpha = 0.6;
-  c.font = `800 11px ${FONT}`;
-  c.fillText(say(view.lang, 'score').toUpperCase(), 14, 18);
-  c.globalAlpha = 1;
   const score = s.score.toLocaleString(tag);
-  c.font = `900 26px ${FONT}`;
-  c.fillText(score, 14, 42);
+  c.font = `900 ${26 * k}px ${FONT}`;
+  c.fillText(score, x0, 43 * k);
   const mult = multiplier(s.combo);
   if (mult > 1) {
-    const x = 14 + c.measureText(score).width + 8;
-    c.fillStyle = BOT_COLORS[3];
-    rr(c, x, 23, 34, 21, 10);
+    const x = x0 + c.measureText(score).width + 8 * k;
+    c.fillStyle = TEXT.violet;
+    rr(c, x, 24 * k, 36 * k, 22 * k, 11 * k);
     c.fill();
     c.fillStyle = '#fff';
     c.textAlign = 'center';
-    c.font = `900 13px ${FONT}`;
-    c.fillText(`×${mult}`, x + 17, 38);
+    c.font = `900 ${14 * k}px ${FONT}`;
+    c.fillText(`×${mult}`, x + 18 * k, 40 * k);
   }
 
   // The week: five squares, ticked as the days are delivered.
-  const box = 17;
-  for (let i = 0; i < DAYS.length; i++) {
-    const x = 14 + i * (box + 4);
+  const box = 18 * k;
+  // On a phone the start card lies over the week: half-hidden squares would only look broken.
+  const cv = s.phase === 'ready' ? view.cover : null;
+  const under = !!cv && cv.x < x0 + DAYS.length * (box + 3 * k) && cv.x + cv.w > x0 && cv.y < l.top + 2 + box && cv.y + cv.h > l.top + 2;
+  for (let i = 0; i < DAYS.length && !under; i++) {
+    const x = x0 + i * (box + 3 * k);
     const y = l.top + 2;
     const done = i < s.day || s.phase === 'won' || (i === s.day && s.phase === 'dayEnd');
     const now = i === s.day && s.phase !== 'ready' && !done;
-    c.fillStyle = done ? '#2f8f5b' : now ? BOT_COLORS[3] : 'rgba(42, 34, 51, 0.1)';
-    rr(c, x, y, box, box, 5);
+    c.fillStyle = done ? TEXT.green : now ? TEXT.violet : 'rgba(42, 34, 51, 0.1)';
+    rr(c, x, y, box, box, 5 * k);
     c.fill();
-    c.fillStyle = done || now ? '#fff' : 'rgba(42, 34, 51, 0.55)';
+    c.fillStyle = done || now ? '#fff' : TEXT.muted;
     c.textAlign = 'center';
     c.textBaseline = 'middle';
-    c.font = `900 10px ${FONT}`;
+    c.font = `900 ${11 * k}px ${FONT}`;
     c.fillText(done ? '✓' : say(view.lang, `short${i}`), x + box / 2, y + box / 2 + 0.5);
   }
 
@@ -800,7 +836,7 @@ function drawHud(c: Ctx, l: Layout, s: State, fx: Fx, view: View) {
     c.textBaseline = 'middle';
     c.font = `900 ${l.combo.size * pop}px ${FONT}`;
     c.lineWidth = l.combo.size * 0.2;
-    label(c, String(s.combo), l.combo.x, l.combo.y, mult > 1 ? BOT_COLORS[3] : INK);
+    label(c, String(s.combo), l.combo.x, l.combo.y, mult > 1 ? TEXT.violet : INK);
   }
 }
 
@@ -812,19 +848,21 @@ function drawBanner(c: Ctx, l: Layout, fx: Fx, view: View) {
   const alpha = Math.max(0, Math.min(1, age * 7, b.life * 3));
   const scale = 1 + Math.max(0, 0.25 - age) * 1.2;
   const day = say(view.lang, `day${b.day}`);
-  const text = b.kind === 'day' ? day : b.kind === 'dayEnd' ? say(view.lang, 'delivered', { day }) : say(view.lang, 'deadline');
+  // A day whose deadline reached the desk is over, not delivered: the banner says so, with no bonus.
+  const missed = b.kind === 'dayEnd' && b.late;
+  const text = b.kind === 'day' ? day : b.kind !== 'dayEnd' ? say(view.lang, 'deadline') : missed ? say(view.lang, 'missed', { day }) : say(view.lang, 'delivered', { day });
   c.save();
   c.globalAlpha = alpha;
   c.textAlign = 'center';
   c.textBaseline = 'middle';
-  const px = fit(c, text, l.w - 32, u * (b.kind === 'deadline' ? 0.62 : 0.9) * scale, 900);
+  const px = fit(c, text, l.w - 32, u * (b.kind === 'deadline' || missed ? 0.62 : 0.9) * scale, 900);
   c.lineWidth = px * 0.22;
-  label(c, text, l.banner.x, l.banner.y, b.kind === 'deadline' ? RED : INK);
-  if (b.kind === 'dayEnd') {
+  label(c, text, l.banner.x, l.banner.y, b.kind === 'deadline' || missed ? TEXT.badge : INK);
+  if (b.kind === 'dayEnd' && !missed) {
     const extra = `+${b.bonus.toLocaleString(LANG_TAG[view.lang])}${b.perfect ? `  ${say(view.lang, 'perfect')}` : ''}`;
     const p2 = fit(c, extra, l.w - 32, u * 0.42, 900);
     c.lineWidth = p2 * 0.22;
-    label(c, extra, l.banner.x, l.banner.y + px * 0.85, b.perfect ? '#b8860b' : '#2f8f5b');
+    label(c, extra, l.banner.x, l.banner.y + px * 0.85, b.perfect ? TEXT.gold : TEXT.green);
   }
   c.restore();
 }
@@ -834,6 +872,7 @@ export function draw(c: Ctx, s: State, l: Layout, fx: Fx, view: View, dt: number
   c.globalAlpha = 1;
   drawBackground(c, l, fx);
   c.save();
+  // fx.shake is already 0 for someone who asked for less motion (game/fx.ts).
   if (fx.shake > 0) {
     const a = fx.shake * fx.shake * l.unit * 0.2;
     c.translate(Math.sin(fx.t * 71) * a, Math.cos(fx.t * 53) * a);
@@ -841,8 +880,11 @@ export function draw(c: Ctx, s: State, l: Layout, fx: Fx, view: View, dt: number
   drawDecor(c, l, fx);
   drawDesk(c, l, s, fx);
   drawInbox(c, l, s, fx);
-  drawPieces(c, l, s, fx);
-  drawHints(c, l, s, fx);
+  // A stopped game shows no work: a pause is a rest, not time to read the line.
+  if (!hidden(s)) {
+    drawPieces(c, l, s, fx);
+    drawHints(c, l, s, fx, view);
+  }
   drawPads(c, l, s, fx, view, dt);
   drawEffects(c, l, fx);
   c.restore();

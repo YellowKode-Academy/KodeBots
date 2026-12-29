@@ -13,7 +13,8 @@
 
 :root {
   --ink: #2a2233;
-  --muted: #7a7286;
+  /* Dark enough for small writing on the card and on the wall (4.5 to 1 or better). */
+  --muted: #645c72;
   --paper: #f5efe4;
   --card: #fffdf8;
   --line: rgba(42, 34, 51, 0.12);
@@ -37,9 +38,13 @@ body {
 }
 
 /* The game keeps clear of the notch and of the home bar of a phone. */
+/* The four sides are written one by one: browsers of a few years ago do not know "inset". */
 #game {
   position: fixed;
-  inset: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  top: env(safe-area-inset-top, 0px);
+  right: env(safe-area-inset-right, 0px);
+  bottom: env(safe-area-inset-bottom, 0px);
+  left: env(safe-area-inset-left, 0px);
   overflow: hidden;
   user-select: none;
   -webkit-user-select: none;
@@ -69,16 +74,17 @@ button {
 
 #bar {
   position: absolute;
-  top: 6px;
+  top: 4px;
   right: 8px;
   display: flex;
   gap: 6px;
   z-index: 3;
 }
 
+/* 44 by 44: the smallest target a thumb hits without looking. */
 #bar button {
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   display: grid;
   place-items: center;
@@ -120,7 +126,10 @@ a:focus-visible {
 
 .screen {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   z-index: 2;
   display: flex;
   justify-content: center;
@@ -258,7 +267,17 @@ p {
 }
 
 .stats .record {
-  color: #b8860b;
+  color: #8a6200;
+}
+
+/* The one rule of the game, repeated to someone who scored nothing. */
+.tip {
+  margin: 10px 0 0;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(107, 78, 255, 0.1);
+  font-size: 14px;
+  font-weight: 800;
 }
 
 .about {
@@ -269,8 +288,10 @@ p {
 }
 
 #link {
-  display: inline-block;
-  padding: 6px 4px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 6px 8px;
   color: var(--accent);
   font-size: 15px;
   font-weight: 900;
@@ -278,12 +299,72 @@ p {
 
 .noscript {
   position: fixed;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  /* Over the line that says the game did not start: with no JavaScript this one is the reason. */
+  z-index: 5;
   display: grid;
   place-items: center;
   margin: 0;
   padding: 24px;
+  background: var(--paper);
   text-align: center;
+}
+
+/* "The game did not start": it waits two seconds, so a page that is only loading never shows it. */
+#boot {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 4;
+  display: grid;
+  place-content: center;
+  gap: 10px;
+  margin: 0;
+  padding: 24px;
+  background: var(--paper);
+  text-align: center;
+  visibility: hidden;
+  animation: late 0s 2s forwards;
+}
+
+#boot a {
+  color: var(--accent);
+  font-weight: 900;
+}
+
+@keyframes late {
+  to {
+    visibility: visible;
+  }
+}
+
+/* For screen readers only. */
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* A small phone held upright: a tighter start card leaves the example jobs in sight below it. */
+@media (max-width: 380px) {
+  #title .card {
+    padding: 14px 16px;
+  }
+  #title .card p {
+    margin-bottom: 10px;
+    font-size: 14px;
+  }
 }
 
 /* A phone lying down: little height, so the screens get tighter and can scroll. */
@@ -314,6 +395,63 @@ p {
   .about {
     margin-top: 10px;
     padding-top: 8px;
+    font-size: 13px;
+  }
+  /* The start card becomes a strip under the buttons: name, the one rule, Play. The track and
+     its example jobs stay in sight below it. */
+  #title .card {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 4px 14px;
+    width: min(720px, 100%);
+    padding: 10px 16px;
+    text-align: left;
+  }
+  #title .card h1,
+  #title .card p {
+    margin: 0;
+  }
+  #title .card .keys {
+    display: none;
+  }
+}
+
+/* Lying down with room to the side: the result on the left, the word about KodeBots and its link
+   on the right, so the link is in sight without scrolling. */
+@media (max-height: 460px) and (min-width: 520px) {
+  #end .card {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    gap: 0 18px;
+    width: min(660px, 100%);
+  }
+  #end .about {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
+  /* Half a card is narrow: a smaller title stays on one line, and the two buttons side by side. */
+  #end h2 {
+    font-size: 19px;
+  }
+  #end .actions {
+    flex-wrap: nowrap;
+    gap: 6px;
+    margin-top: 8px;
+  }
+  #end .card button {
+    padding: 8px 12px;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  .score strong {
+    font-size: 30px;
+  }
+  .tip {
+    margin-top: 6px;
+    padding: 5px 10px;
     font-size: 13px;
   }
 }

@@ -31,13 +31,18 @@ export interface DayRule {
   bossTravel: number;
 }
 
-/** Monday to Friday. Tuned with the simulated players of tests/unit/game-balance.test.mjs. */
+/**
+ * Monday to Friday. Tuned with the simulated players of tests/unit/game-balance.test.mjs for
+ * someone who is not a gamer: about 0.7 s to decide and one call in eight wrong wins the week
+ * roughly half the time. Friday sends under two jobs a second; the score, not survival, is what
+ * separates the fast players.
+ */
 export const DAYS: readonly DayRule[] = [
   { travel: 7.5, rate: 0.85, cells: 21, sheet: 0, sheetMax: 3, boss: 5, bossTravel: 9 },
-  { travel: 6.4, rate: 1.2, cells: 30, sheet: 0.14, sheetMax: 3, boss: 7, bossTravel: 9 },
-  { travel: 5.5, rate: 1.6, cells: 40, sheet: 0.18, sheetMax: 4, boss: 9, bossTravel: 9 },
-  { travel: 4.8, rate: 2.05, cells: 51, sheet: 0.22, sheetMax: 4, boss: 11, bossTravel: 9 },
-  { travel: 4.2, rate: 2.5, cells: 63, sheet: 0.25, sheetMax: 4, boss: 13, bossTravel: 9 },
+  { travel: 6.4, rate: 1.1, cells: 28, sheet: 0.14, sheetMax: 3, boss: 6, bossTravel: 9 },
+  { travel: 5.5, rate: 1.35, cells: 34, sheet: 0.18, sheetMax: 4, boss: 7, bossTravel: 9 },
+  { travel: 4.8, rate: 1.6, cells: 40, sheet: 0.22, sheetMax: 4, boss: 8, bossTravel: 9 },
+  { travel: 4.2, rate: 1.85, cells: 46, sheet: 0.25, sheetMax: 4, boss: 9, bossTravel: 9 },
 ];
 
 export const RULES = {
@@ -47,10 +52,18 @@ export const RULES = {
   intro: 1.8,
   /** Seconds of the banner that closes a day. */
   dayEnd: 2.4,
-  /** Seconds the bots stay confused after a wrong call: mashing every button does not pay. */
+  /**
+   * Seconds the bots stay confused after a wrong call: mashing every button does not pay. Not to
+   * be lowered: at 0.35 someone hitting eight buttons a second reaches Thursday one time in three.
+   */
   lock: 0.45,
+  /**
+   * Seconds after a pause in which the work already moves but calls do not count yet. A pause
+   * hides the work, and coming back costs this much: pausing before every call is slower than playing.
+   */
+  resume: 0.6,
   /** Right calls that fill Maestro. */
-  chargeHits: 24,
+  chargeHits: 18,
   /** Jobs Maestro hands out in one go. */
   delegateCells: 6,
   /** What the bots tidy from the pile overnight. */
@@ -107,7 +120,7 @@ export type GameEvent =
   | { type: 'notReady' }
   | { type: 'charged' }
   | { type: 'relief'; pile: number }
-  | { type: 'dayEnd'; day: number; clean: number; perfect: number; relieved: number }
+  | { type: 'dayEnd'; day: number; clean: number; perfect: number; relieved: number; late: boolean }
   | { type: 'over'; day: number }
   | { type: 'won' };
 
@@ -134,8 +147,12 @@ export interface State {
   charge: number;
   /** Seconds left of the confusion after a wrong call. */
   lock: number;
+  /** Seconds left of the beat after a pause: the work moves again, calls do not count yet. */
+  ready: number;
   /** No wrong call and nothing landed today. */
   dayClean: boolean;
+  /** Today's deadline reached the desk: the day ends, but it was not delivered. */
+  late: boolean;
   hits: number;
   wrongs: number;
   landed: number;
@@ -174,7 +191,9 @@ export function createGame(seed = 1): State {
     pile: 0,
     charge: 0,
     lock: 0,
+    ready: 0,
     dayClean: true,
+    late: false,
     hits: 0,
     wrongs: 0,
     landed: 0,
@@ -239,7 +258,9 @@ function beginDay(s: State) {
   s.next = 0;
   s.pieces = [];
   s.lock = 0;
+  s.ready = 0;
   s.dayClean = true;
+  s.late = false;
   emit(s, { type: 'day', day: s.day });
 }
 
@@ -251,9 +272,19 @@ export function start(s: State): boolean {
   return true;
 }
 
-/** The game only stops while it is running: an ended game has nothing to freeze. */
+/**
+ * The game only stops while it is running: an ended game has nothing to freeze. Coming back from
+ * a pause starts a short beat (`ready`) before calls count again.
+ */
 export function setPaused(s: State, on: boolean) {
+  const was = s.paused;
   s.paused = !!on && (s.phase === 'intro' || s.phase === 'play' || s.phase === 'dayEnd');
+  if (was && !s.paused) s.ready = RULES.resume;
+}
+
+/** The work is out of sight during a pause: stopped time is not time to read the line. */
+export function hidden(s: State): boolean {
+  return s.paused;
 }
 
 /** The piece that can be answered now and the job of it that comes first. */
@@ -286,7 +317,7 @@ function clearCell(s: State, by: 'player' | 'maestro', order: number) {
     s.hits++;
     const before = s.charge;
     s.charge = Math.min(1, s.charge + 1 / RULES.chargeHits);
-    // The tiny slack absorbs the rounding of fourteen fractions.
+    // The tiny slack absorbs the rounding of the fractions.
     if (s.charge > 0.999) s.charge = 1;
     if (before < 1 && s.charge >= 1) emit(s, { type: 'charged' });
   } else {
@@ -304,7 +335,7 @@ function clearCell(s: State, by: 'player' | 'maestro', order: number) {
  * Returns true when the call did something good.
  */
 export function press(s: State, action: Action): boolean {
-  if (s.paused || s.phase !== 'play') return false;
+  if (s.paused || s.ready > 0 || s.phase !== 'play') return false;
   if (action !== 'maestro' && !isKind(action)) return false;
   if (action === 'maestro') {
     if (s.charge < 1) {
@@ -341,6 +372,7 @@ function land(s: State, p: Piece) {
   s.combo = 0;
   s.landed++;
   s.dayClean = false;
+  if (p.type === 'deadline') s.late = true;
   emit(s, { type: 'land', piece: p.type, weight, pile: s.pile });
 }
 
@@ -348,13 +380,14 @@ function endDay(s: State) {
   s.phase = 'dayEnd';
   s.phaseTime = 0;
   s.lock = 0;
-  const clean = RULES.cleanDesk * (RULES.pileMax - s.pile);
+  // A deadline that reached the desk was missed: the week goes on, with no bonus for the day.
+  const clean = s.late ? 0 : RULES.cleanDesk * (RULES.pileMax - s.pile);
   const perfect = s.dayClean ? RULES.perfectDay : 0;
   if (perfect) s.perfectDays++;
   s.score += clean + perfect;
   const relieved = Math.min(s.pile, RULES.relief);
   s.pile -= relieved;
-  emit(s, { type: 'dayEnd', day: s.day, clean, perfect, relieved });
+  emit(s, { type: 'dayEnd', day: s.day, clean, perfect, relieved, late: s.late });
 }
 
 /** Moves the game `dt` seconds forward. Paused, not started or ended, nothing changes. */
@@ -362,6 +395,7 @@ export function step(s: State, dt: number) {
   if (s.paused || !(dt > 0) || !Number.isFinite(dt)) return;
   if (s.phase === 'ready' || s.phase === 'over' || s.phase === 'won') return;
   dt = Math.min(dt, RULES.maxDt);
+  s.ready = Math.max(0, s.ready - dt);
   s.time += dt;
   s.phaseTime += dt;
 
