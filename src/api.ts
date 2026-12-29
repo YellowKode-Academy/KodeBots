@@ -416,7 +416,7 @@ export type RunEvent =
   | { t: 'done'; bot: string; ok: boolean; result: string; tokens: number; denials: number; denied?: string[] }
   | { t: 'error'; message: string };
 
-async function call<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+export async function call<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   const res = await fetch(`/api/${path}`, {
     method,
     headers: body ? { 'Content-Type': 'application/json' } : undefined,
@@ -504,7 +504,9 @@ export const api = {
   updateBot: (bot: BotRec) => call<BotRec>('PUT', `bots/${bot.id}`, bot),
   deleteBot: (id: string) => call<{ ok: boolean }>('DELETE', `bots/${id}`),
   exportBot: (id: string) => call<BotFile>('GET', `bots/${id}/export`),
-  importBot: (file: unknown) => call<BotRec>('POST', 'bot-import', { file }),
+  /** Where a credential seems to be in the file this bot would be saved as. */
+  exportBotPlaces: (id: string) => call<{ places: string[] }>('GET', `bots/${id}/export?places=1`),
+  importBot: (file: unknown) => call<BotRec & { hidden?: number }>('POST', 'bot-import', { file }),
   files: (id: string) => call<BotFile[]>('GET', `bots/${id}/files`),
   fileUrl: (kind: 'bots' | 'projects', id: string, path: string) => `/api/${kind}/${id}/file?path=${encodeURIComponent(path)}`,
   draft: (description: string, signal?: AbortSignal) => call<Draft>('POST', 'draft', { description }, signal),

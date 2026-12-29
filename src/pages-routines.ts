@@ -6,7 +6,7 @@ import { localeTag, t } from './i18n';
 import { errorText, field, pageHead, toggle, when, type Ctx } from './pages';
 
 /** The sentence that tells when a routine works. One per weekday: the languages do not agree on gender. */
-function scheduleText(r: Pick<RoutineRec, 'every' | 'time' | 'weekday' | 'monthDay'>): string {
+export function scheduleText(r: Pick<RoutineRec, 'every' | 'time' | 'weekday' | 'monthDay'>): string {
   const time = r.time;
   if (r.every === 'day') return t('Todo dia às {time}', { time });
   if (r.every === 'weekdays') return t('De segunda a sexta às {time}', { time });

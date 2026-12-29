@@ -24,7 +24,8 @@ describe('exporting', () => {
     const file = await exported(made.id);
     assert.deepEqual(Object.keys(file).sort(), ['bot', 'connections', 'kodebots', 'proofs', 'soul', 'version']);
     assert.deepEqual([file.kodebots, file.version], ['bot', 1]);
-    assert.deepEqual(file.bot, { name: 'Contas', role: 'Bookkeeper', color: '#2ec4b6', shape: 'blob', model: '', helpers: [{ name: 'Reviewer', description: 'Reads twice', prompt: 'Check every number twice.' }] });
+    // No model: each owner keeps the one they chose.
+    assert.deepEqual(file.bot, { name: 'Contas', role: 'Bookkeeper', color: '#2ec4b6', shape: 'blob', helpers: [{ name: 'Reviewer', description: 'Reads twice', prompt: 'Check every number twice.' }] });
     assert.equal(file.soul, '# Contas\n\nKeep the books.');
     assert.deepEqual(file.proofs, [{ ask: 'What is 2 + 2?', expect: 'Says 4.' }]);
     assert.deepEqual(file.connections, []);

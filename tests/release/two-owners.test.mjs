@@ -79,7 +79,11 @@ describe('one KodeBots per owner', { skip }, () => {
     const again = await click(bruno, port);
     assert.equal(again.code, 0, again.output);
     assert.match(again.output, /already open/);
-    assert.match((await click(ana, port)).output, /already open/);
+    // A click that arrives after the app is up must still say where it is, each owner their own.
+    assert.equal(addressIn(again.output), brunoUrl, again.output);
+    const anaAgain = await click(ana, port);
+    assert.match(anaAgain.output, /already open/);
+    assert.equal(addressIn(anaAgain.output), anaUrl, anaAgain.output);
     assert.deepEqual([note(ana).pid, note(bruno).pid], before);
   });
 

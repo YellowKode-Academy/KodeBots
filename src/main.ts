@@ -3,6 +3,7 @@ import { applyStatic, getLocale, sourceOf, storeLocale, t } from './i18n';
 import { pickForWindow } from '../shared/phone-pick';
 import { cardWords } from './phone-words';
 import { openModes } from './modes';
+import { openTeams, stillStarting } from './pages-teams';
 import { maybeStartTour, startTour } from './tour';
 import '@fontsource-variable/nunito';
 import './style.css';
@@ -204,6 +205,8 @@ function drawContext() {
       : null;
   askContext.replaceChildren(
     h('button.ctx-chip.modes-chip', { type: 'button', title: t('Escolha um objetivo e os bots seguem um plano em etapas'), onclick: () => openModes(ctx) }, t('✨ Começar por um objetivo')),
+    // While the company has only the bots it started with, the office offers a whole team for the owner's kind of business.
+    ...(stillStarting(ctx) ? [h('button.ctx-chip.teams-chip', { type: 'button', title: t('Uma equipe montada para o seu tipo de negócio. Aqui você também importa e exporta um time em arquivo.'), onclick: () => openTeams(ctx) }, t('👥 Times prontos'))] : []),
     ...EXAMPLES.map((ex) =>
       h(
         'button.ctx-chip',

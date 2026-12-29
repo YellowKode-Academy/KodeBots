@@ -82,6 +82,21 @@ describe('what is left alone', () => {
   });
 });
 
+describe('a text written for people', () => {
+  const typed = `the ${'pass' + 'word'}=hunter2 opens it`;
+
+  test('a typed password is looked for in the ready teams, and only there', () => {
+    assert.deepEqual(rules(typed, 'teams/loja/pt.json'), ['typed password']);
+    assert.deepEqual(rules(`senha: flor2024`, 'teams/loja/es.json'), ['typed password']);
+    assert.deepEqual(rules(typed, 'src/any.ts'), [], 'in code this shape means nothing');
+    assert.deepEqual(rules(typed, 'teams/README.md'), []);
+  });
+
+  test('a sentence about passwords is not a password', () => {
+    for (const text of ['Senha: nunca peça ao cliente.', 'token: peça ao dono', 'The password is never typed here.', 'senha: ••••••••']) assert.deepEqual(rules(text, 'teams/loja/pt.json'), [], text);
+  });
+});
+
 describe('this project', () => {
   test('publishes no credentials', { skip: !isRepo() && 'not a git repository here' }, () => {
     const out = execFileSync(process.execPath, ['scripts/check-leaks.mjs'], { cwd: ROOT, encoding: 'utf8' });

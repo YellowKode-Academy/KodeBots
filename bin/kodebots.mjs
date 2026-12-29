@@ -42,7 +42,7 @@ const TEXT = {
   en: {
     help: 'Usage: kodebots [--port 5179] [--no-open] [--from-icon]\n  --port N      port on this computer (default 5179)\n  --no-open     start without opening a window\n  --from-icon   start in the background and leave (what the icon does)',
     notBuilt: 'KodeBots is not built yet. In the KodeBots folder, run: npm install && npm run build:app',
-    already: 'KodeBots is already open. Showing its window.',
+    already: 'KodeBots is already open at {url}\nShowing its window.',
     ready: 'KodeBots is running at {url}\nKodeBots stays open on this computer until you close it: in the app, Settings → Computer → Close KodeBots, or by closing this window (Ctrl+C).',
     moved: 'Port {port} is taken by another program, so KodeBots is using {used}.',
     failed: 'KodeBots could not start: {why}',
@@ -54,7 +54,7 @@ const TEXT = {
   es: {
     help: 'Uso: kodebots [--port 5179] [--no-open] [--from-icon]\n  --port N      puerto en esta computadora (por defecto 5179)\n  --no-open     inicia sin abrir una ventana\n  --from-icon   inicia en segundo plano y termina (lo que hace el icono)',
     notBuilt: 'KodeBots todavía no está preparado. En la carpeta de KodeBots, ejecuta: npm install && npm run build:app',
-    already: 'KodeBots ya está abierto. Mostrando su ventana.',
+    already: 'KodeBots ya está abierto en {url}\nMostrando su ventana.',
     ready: 'KodeBots está funcionando en {url}\nKodeBots sigue abierto en esta computadora hasta que lo cierres: en la app, Ajustes → Computadora → Cerrar KodeBots, o cerrando esta ventana (Ctrl+C).',
     moved: 'El puerto {port} está ocupado por otro programa, así que KodeBots usa el {used}.',
     failed: 'KodeBots no pudo iniciar: {why}',
@@ -66,7 +66,7 @@ const TEXT = {
   pt: {
     help: 'Uso: kodebots [--port 5179] [--no-open] [--from-icon]\n  --port N      porta neste computador (padrão 5179)\n  --no-open     inicia sem abrir uma janela\n  --from-icon   inicia em segundo plano e sai (o que o ícone faz)',
     notBuilt: 'O KodeBots ainda não foi preparado. Na pasta do KodeBots, rode: npm install && npm run build:app',
-    already: 'O KodeBots já está aberto. Mostrando a janela dele.',
+    already: 'O KodeBots já está aberto em {url}\nMostrando a janela dele.',
     ready: 'O KodeBots está funcionando em {url}\nO KodeBots continua aberto neste computador até você fechar: no aplicativo, Ajustes → Computador → Fechar o KodeBots, ou fechando esta janela (Ctrl+C).',
     moved: 'A porta {port} está ocupada por outro programa, então o KodeBots está usando a {used}.',
     failed: 'O KodeBots não conseguiu iniciar: {why}',
@@ -289,7 +289,8 @@ const asked = Number(value('--port') ?? process.env.KODEBOTS_PORT ?? 5179);
 const port = Number.isInteger(asked) && asked >= 0 && asked < 65536 ? asked : 5179;
 const already = await openPort(port);
 if (already) {
-  say(TEXT.already);
+  // The address is said here too: whoever asked, a person or a program, learns where it is.
+  say(TEXT.already, { url: `http://127.0.0.1:${already}` });
   if (!flag('--no-open')) openWindow(`http://127.0.0.1:${already}`);
   process.exit(0);
 }
@@ -310,7 +311,7 @@ try {
   // One start at a time for this owner: a second click made while the first is still starting waits for it.
   const first = await turn(port);
   if (first) {
-    say(TEXT.already);
+    say(TEXT.already, { url: `http://127.0.0.1:${first}` });
     if (!flag('--no-open')) openWindow(`http://127.0.0.1:${first}`);
     process.exit(0);
   }

@@ -3082,3 +3082,25 @@ li.todo input[type='checkbox'] { width: auto; display: inline-block; margin: 0 6
   overflow: auto;
   white-space: pre-wrap;
 }
+
+/* ---------- ready teams ---------- */
+#ask-context .teams-chip { flex-shrink: 0; font-weight: 800; }
+.team-dots { display: flex; gap: 4px; margin-top: 2px; }
+.team-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--c, var(--accent)); flex-shrink: 0; }
+dialog.teams h3 { margin: 6px 0 0; font-size: 15px; font-weight: 900; }
+dialog.teams h4 { margin: 12px 0 6px; font-size: 13px; font-weight: 800; }
+dialog.teams details.team-bot { border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; }
+dialog.teams details.team-bot > summary { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; cursor: pointer; list-style: none; }
+dialog.teams details.team-bot > summary::-webkit-details-marker { display: none; }
+dialog.teams details.team-bot[open] > summary { margin-bottom: 10px; }
+dialog.teams details.team-bot[open] > summary .team-read { display: none; }
+.team-read { margin-left: auto; font-size: 12.5px; font-weight: 800; color: var(--accent); }
+dialog.teams pre.preview { max-height: 260px; white-space: pre-wrap; }
+dialog.teams details.team-helper { margin: 4px 0; }
+dialog.teams details.team-helper > summary { cursor: pointer; line-height: 1.4; }
+dialog.teams details.team-helper pre.preview { margin-top: 6px; max-height: 160px; }
+.team-proofs, .team-routines, .team-next { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; }
+.team-proofs li, .team-routines li { line-height: 1.4; }
+.team-proofs li > *, .team-routines li > * { display: block; }
+.team-next li { line-height: 1.4; }
+.team-next li > div { display: flex; flex-direction: column; margin-bottom: 6px; }
