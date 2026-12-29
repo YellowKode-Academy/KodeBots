@@ -3695,7 +3695,7 @@ async function rememberTools(seen: string[], mcps: McpRec[]) {
 }
 
 const rpc = (id: number | null, method: string, params: unknown = {}) => JSON.stringify({ jsonrpc: '2.0', ...(id === null ? {} : { id }), method, params });
-const INIT = { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'kodebots', version: '0.1.0' } };
+const INIT = { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'kodebots', version: '0.2.0' } };
 
 function cleanTools(list: unknown): McpTool[] {
   return (Array.isArray(list) ? (list as Record<string, any>[]) : [])

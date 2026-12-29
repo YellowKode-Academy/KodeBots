@@ -21,7 +21,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const IS_WIN = process.platform === 'win32';
-export const SERVER_INFO = { name: 'kodebots-media', title: 'KodeBots local studio', version: '0.1.0' };
+export const SERVER_INFO = { name: 'kodebots-media', title: 'KodeBots local studio', version: '0.2.0' };
 
 // ---------------------------------------------------------------------------------------
 // Protocol versions. Checked against https://modelcontextprotocol.io/specification/2026-07-28
