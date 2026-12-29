@@ -10,9 +10,15 @@ Open source, free, MIT license. Your data stays on your computer. The interface 
 
 **[⬇ Download KodeBots](https://github.com/YellowKode-Academy/KodeBots/releases/latest)** for Windows, Mac or Linux. One file, and you do not install Node.js. [How to install](#install).
 
+https://github.com/user-attachments/assets/ace76127-c369-4e96-a1f3-4b74e91613be
+
+**Made of Code**, a 91-second film with the four starter bots, with sound. The picture is 3D drawn by code that Claude Code wrote; the music was generated.
+
+And this is KodeBots doing real work:
+
 https://github.com/user-attachments/assets/e3336818-af4b-4718-bc28-f61d5616abd8
 
-The demo has 73 seconds, with sound and narration in English. If the video does not show above, [open the video file](docs/media/kodebots-demo.mp4).
+The demo has 73 seconds, with sound and narration in English. If this video does not show above, [open the video file](docs/media/kodebots-demo.mp4).
 
 The tasks in the video are real: each one ran on a real Claude Code, and the label on screen says how much each wait was sped up. A bot builds a small browser game, the coordinator splits a product launch between two bots, a weekly report comes out of the notes, a bot records a narrated video with the voice of the Local studio, and the owner answers the access requests. The company, Aurora Bakery, is made up, and so are its numbers; the narrator is a generated voice, the music and the sound effects were generated too, and the three pictures the bot turns into a video were drawn for the demo.
 

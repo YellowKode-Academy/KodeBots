@@ -10,6 +10,12 @@ Código aberto, gratuito, licença MIT. Os dados ficam no seu computador. A inte
 
 **[⬇ Baixar o KodeBots](https://github.com/YellowKode-Academy/KodeBots/releases/latest)** para Windows, Mac ou Linux. Um arquivo só, e você não instala o Node.js. [Como instalar](#instalar).
 
+https://github.com/user-attachments/assets/ace76127-c369-4e96-a1f3-4b74e91613be
+
+**Made of Code**, um filme de 91 segundos com os quatro bots iniciais, com som e textos em inglês. A imagem é 3D desenhado por código que o Claude Code escreveu; a música foi gerada.
+
+E este é o KodeBots trabalhando de verdade:
+
 https://github.com/user-attachments/assets/e3336818-af4b-4718-bc28-f61d5616abd8
 
 A demonstração tem 73 segundos, com som e narração em inglês. Se o vídeo não aparecer acima, [abra o arquivo do vídeo](docs/media/kodebots-demo.mp4).
