@@ -2,6 +2,8 @@ node_modules
 dist
 # what build-release.mjs makes (only the folder at the top: scripts/release and tests/release are code)
 /release/
+# what build-site.mjs makes, with the films beside it when they are copied in
+/site-build/
 .env*
 *.local
 .playwright-mcp

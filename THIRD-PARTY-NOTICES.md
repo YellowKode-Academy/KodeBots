@@ -9,7 +9,8 @@ it in the `runtime` folder; see `docs/RELEASING.md`.)
 - **What it is:** the Nunito variable font, from the npm package `@fontsource-variable/nunito`.
 - **Where it goes:** the font files are copied, unchanged, into the built screens of the app
   (`dist/assets`) and into the built game (`dist/game/assets`, where this license text is also
-  written beside the font as `nunito-LICENSE.txt`).
+  written beside the font as `nunito-LICENSE.txt`), and into the public page (`site-build/assets`,
+  which carries the game and that license too).
 - **License:** SIL Open Font License, Version 1.1 (OFL-1.1). The text below is the one that comes
   with the package.
 

@@ -22,6 +22,7 @@
     "server",
     "shared",
     "game",
+    "site",
     "vite.config.ts"
   ]
 }

@@ -9,6 +9,7 @@
     "build": "tsc --noEmit && vite build && node scripts/build-game.mjs",
     "build:app": "tsc --noEmit && node scripts/build-app.mjs",
     "build:game": "node scripts/build-game.mjs",
+    "build:site": "node scripts/build-site.mjs",
     "start": "node bin/kodebots.mjs",
     "build:release": "node scripts/build-release.mjs",
     "shortcut": "node scripts/make-shortcut.mjs",
