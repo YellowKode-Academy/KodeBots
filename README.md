@@ -112,7 +112,7 @@ Keep Claude Code up to date (`claude update`). Old versions do not accept the ne
 - **Skills**: the company's recipes and the ones from your Claude Code profile, called with `/` in the task field.
 - **Usage and cost**: how much each bot and each model spent, daily limit, limit per bot and a ceiling per task.
 - **Proofs**: for each bot, a few example requests and what a good answer must have. Run them before and after changing the bot's instructions to see whether it got better or worse.
-- **Approve from your phone**: turn it on in Settings → Computer, point the phone camera at the code and answer what the bots ask from the phone, on the same Wi-Fi network. A request also survives closing and reopening the page.
+- **Approve from your phone**: turn it on in Settings → Computer, point the phone camera at the code and answer what the bots ask from the phone, on the same Wi-Fi network. A request also survives closing and reopening the page. With tasks from the phone turned on, a request for a new access is answered at the computer only (see "Tasks from your phone").
 - **Trash**: whatever you or a bot deletes goes to the trash; Settings → Trash puts bots, projects, notes, tasks, conversations, connections and routines back.
 - **Notifications**: new Claude Code version, tasks waiting for you, limit almost reached, missing programs.
 
@@ -136,7 +136,7 @@ From the sofa, on your phone: ask a bot for something ("do the weekly report") a
 - **What the phone can do**: see the bots, send a task of up to 2,000 characters, follow the tasks it sent and read the answers. The page has no way of opening your notes, files, history, connections or settings. A bot asked from the phone, though, works with what that bot can reach on the computer, and its answer can bring that to the phone: a bot that reads your notes can quote them in what it answers.
 - **Limits**: 5 tasks waiting at a time and 12 per hour. A task that nobody picked up in 12 hours is not started later by surprise.
 - **Who can use it**: anyone who has the address of the page and is on your network can ask the bots for work, and answer a bot's question for a person. Keep the address to yourself; if someone saw it, create a new address in the same panel (the page open on the old address says so and stops).
-- **A new access is given at the computer only.** When a task from the phone runs into something the bot is not allowed to do, the request to allow it does not show up on the phone and cannot be answered there: the phone says the task is waiting for you at the computer. So whoever holds the address can ask for work, but cannot be the one who lets that work reach something new. Requests raised by tasks typed at the computer are answered on the phone as before.
+- **A new access is given at the computer only.** While "Ask the bots for tasks on the phone" is on, no request for a new access shows up on the phone or can be answered there, whatever task raised it, a task typed at the computer included: the phone only says how many of them wait at the computer. So whoever holds the address can ask for work, but cannot be the one who lets a bot reach something new. A bot's question for a person (a login, a code, a decision) is still answered on the phone. With tasks from the phone off, approving on the phone works as it always did. At the computer, the card of a request raised by a task from the phone says so and shows what was asked on the phone.
 
 ## Where the data lives
 

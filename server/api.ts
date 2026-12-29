@@ -17,7 +17,7 @@ import { getLocale, localeTag, ownerLanguage, setLocale, t, type Locale } from '
 import { maskSecrets } from './hooks/mask.mjs';
 import { Keyring, KeyringLocked } from './keyring';
 import { newToken, PhoneDoor, type PhoneAskError, type PhoneTasksView, type PhoneTaskView } from './phone';
-import { canAsk, cleanAsk, MAX_HOUR, MAX_NEEDS, MAX_WAITING, PHONE_TASK_ID, PhoneTaskStore, RESULT_MAX, TASK_MAX, type PhoneTask, type PhoneTaskWhy } from './phone-tasks';
+import { canAsk, cleanAsk, lostNeed, MAX_HOUR, MAX_NEEDS, MAX_WAITING, PHONE_TASK_ID, PhoneTaskStore, RESULT_MAX, TASK_MAX, type PhoneOwnerAsk, type PhoneTask, type PhoneTaskWhy } from './phone-tasks';
 import { qr } from '../shared/qr';
 import { asQuery, embed, EMBED_BYTES, hybrid, meaningStatus, pullModel, VectorIndex, type Found } from './vectors';
 import { cleanName, listNotes, notePath, readNote, writeNote } from './notes';
@@ -613,6 +613,11 @@ interface OwnerRequest {
    * the one who lets that work reach something new.
    */
   computer?: boolean;
+  /**
+   * Only on a request raised by a task from the phone: that task as it was asked there, masked
+   * and cut. The card at the computer quotes it, so the owner knows what the yes is for.
+   */
+  asked?: string;
 }
 const REQUESTS_FILE = path.join(CONFIG_DIR, 'requests.json');
 
@@ -629,7 +634,7 @@ async function setAnswer(id: string, yes: boolean, via: 'screen' | 'phone') {
   const list = await loadRequests();
   const req = list.find((r) => r.id === id);
   if (!req || req.answer) return false;
-  if (via === 'phone' && !onPhone(req)) return false;
+  if (via === 'phone' && !onPhone(req, sendingOn(await loadSettings()))) return false;
   req.answer = yes ? 'yes' : 'no';
   req.via = via;
   await writeJson(REQUESTS_FILE, list);
@@ -643,21 +648,20 @@ async function setAnswer(id: string, yes: boolean, via: 'screen' | 'phone') {
   return true;
 }
 
-/** A request the phone page may show and answer. */
-const onPhone = (r: OwnerRequest) => !(r.kind === 'access' && r.computer === true);
-
-/** Conversations whose request the owner answered with a yes and a window took to carry out, and until when that counts. */
-const answeredYes = new Map<string, number>();
-/** True, once, for the run that carries out the owner's yes in this conversation. */
-function takeAnswered(session: string) {
-  const until = answeredYes.get(session) ?? 0;
-  answeredYes.delete(session);
-  return until > Date.now();
-}
+/**
+ * A request the phone page may show and answer. A question from a bot always is. An access is
+ * not while tasks can be asked from the phone (`sending`): whoever holds the address can ask for
+ * work, so the yes that lets a bot reach something new is given at the computer, whatever task
+ * raised it. With tasks from the phone off, only an access a phone task left behind stays there.
+ */
+const onPhone = (r: OwnerRequest, sending: boolean) => r.kind !== 'access' || (!sending && r.computer !== true);
 
 const PHONE_FILE = path.join(CONFIG_DIR, 'phone.json');
 const phone = new PhoneDoor({
-  list: async () => (await loadRequests()).filter((r) => !r.answer && onPhone(r)).map((r) => ({ id: r.id, who: t('{name} precisa de você', { name: r.botName }), title: r.title, detail: r.detail, yes: r.yes, no: r.no })),
+  list: async () => {
+    const sending = sendingOn(await loadSettings());
+    return (await loadRequests()).filter((r) => !r.answer && onPhone(r, sending)).map((r) => ({ id: r.id, who: t('{name} precisa de você', { name: r.botName }), title: r.title, detail: r.detail, yes: r.yes, no: r.no }));
+  },
   answer: (id, yes) => inTurn('write', () => setAnswer(id, yes, 'phone')),
   sending: async () => sendingOn(await loadSettings()),
   tasks: () => phoneTasksView(),
@@ -710,6 +714,16 @@ async function phoneBorn(session: string) {
   // The line is kept where no bot writes; the mark on the conversation still says so after the line forgot the task.
   return (await phoneLine.began(session, Date.now())) || (await loadSession(session))?.phone === true;
 }
+/** Most characters of a phone task quoted on the card that asks the owner for something. */
+const ASKED_MAX = 300;
+/** The task a conversation began with on the phone, as the card at the computer quotes it: masked, on one line, cut. */
+async function phoneAsked(session: string) {
+  const task = (await phoneLine.taskOf(session, Date.now())) || (await loadSession(session))?.turns[0]?.task || '';
+  // Reading the connections is what tells which credentials to hide.
+  await loadMcps();
+  const line = scrub(task.replace(/\s+/g, ' ').trim());
+  return line.length > ASKED_MAX ? `${cutText(line, ASKED_MAX)}…` : line;
+}
 /** Asking for work is a bigger access than approving: it needs its own switch, and the door open. */
 const sendingOn = (s: Settings) => s.phone === true && s.phoneTasks === true;
 
@@ -719,7 +733,36 @@ const sendingOn = (s: Settings) => s.phone === true && s.phoneTasks === true;
  */
 async function phoneLineNow(now: number) {
   const seen = await phoneLine.peek(now);
-  return seen.stale ? inTurn('write', () => phoneLine.list(now)) : seen.list;
+  const list = seen.stale ? await inTurn('write', () => phoneLine.list(now)) : seen.list;
+  // A task that waits for the owner with nothing at the computer to answer would wait for a week,
+  // and ten of them close the phone to new tasks. Looked at without a turn first: it is rare.
+  const lost = (held: ReadonlySet<string>) => list.some((p) => lostNeed(p, held, now));
+  if (!lost(NOBODY) || !lost((await openRequests()).held)) return list;
+  // Read again in turn: a request may be on its way in.
+  return inTurn('write', async () => phoneLine.settleLost((await openRequests()).held, now));
+}
+const NOBODY: ReadonlySet<string> = new Set();
+
+/**
+ * The requests the computer still shows: the conversations named in them (`held`), the ones whose
+ * yes is given and not yet carried out (`answered`), and how many accesses wait for an answer.
+ * A request of a bot that no longer exists is not one of them: the window shows no card for it.
+ */
+async function openRequests(bots?: BotRec[]) {
+  const alive = new Set((bots ?? (await listBots())).map((b) => b.id));
+  const held = new Set<string>();
+  const answered = new Set<string>();
+  let access = 0;
+  for (const r of await loadRequests()) {
+    if (!alive.has(r.bot)) continue;
+    if (!r.answer && r.kind === 'access') access++;
+    for (const at of Array.isArray(r.resumes) ? r.resumes : []) {
+      if (!at?.session) continue;
+      held.add(at.session);
+      if (r.answer === 'yes') answered.add(at.session);
+    }
+  }
+  return { held, answered, access };
 }
 
 /** Why a task ended without an answer from a bot, in the owner's language. */
@@ -729,6 +772,7 @@ function phoneWhy(why: PhoneTaskWhy) {
   if (why === 'off') return t('O envio de tarefas pelo celular foi desligado no computador antes de a tarefa começar.');
   if (why === 'address') return t('O endereço desta página foi trocado no computador antes de a tarefa começar. Envie de novo.');
   if (why === 'bot') return t('O bot desta tarefa não existe mais.');
+  if (why === 'lost') return t('O bot parou antes de terminar e o pedido que ele fez a você não está mais no computador. Envie a tarefa de novo.');
   return '';
 }
 
@@ -738,10 +782,18 @@ const cutText = (text: string, max: number) => (text.length <= max ? text : text
 const PHONE_PREVIEW = 280;
 
 /** A task as the phone sees it: what was asked, how it is going and the answer. Nothing else of the computer. */
-function phoneTaskView(p: PhoneTask, whole: boolean): PhoneTaskView {
+function phoneTaskView(p: PhoneTask, whole: boolean, answered: ReadonlySet<string>): PhoneTaskView {
   // Masked again on the way out: a credential saved after the answer was kept is hidden too.
   const text = scrub(p.why ? phoneWhy(p.why) : p.result);
-  return { id: p.id, bot: p.botName, task: scrub(p.task), state: p.state, at: p.created, ended: p.ended, result: whole ? text : cutText(text, PHONE_PREVIEW), more: !whole && text.length > PHONE_PREVIEW, needs: p.state !== 'needs' ? '' : p.owner === 'help' ? 'here' : 'computer' };
+  return { id: p.id, bot: p.botName, task: scrub(p.task), state: p.state, at: p.created, ended: p.ended, result: whole ? text : cutText(text, PHONE_PREVIEW), more: !whole && text.length > PHONE_PREVIEW, needs: phoneNeeds(p, answered) };
+}
+
+/** What a task that needs the owner tells the phone: where the answer is given, or that it was given already. */
+function phoneNeeds(p: PhoneTask, answered: ReadonlySet<string>): PhoneTaskView['needs'] {
+  if (p.state !== 'needs') return '';
+  // The yes is given: the card is gone from every screen, and "answer it" would send the owner to look for nothing.
+  if (p.yes > Date.now() || answered.has(p.session)) return 'answered';
+  return p.owner === 'help' ? 'here' : 'computer';
 }
 
 async function phoneTasksView(): Promise<PhoneTasksView | null> {
@@ -751,12 +803,15 @@ async function phoneTasksView(): Promise<PhoneTasksView | null> {
   const bots = await listBots();
   const now = Date.now();
   const list = await phoneLineNow(now);
+  const open = await openRequests(bots);
   return {
+    // Every access is answered at the computer while this is on: the page says how many wait there, and nothing else about them.
+    atComputer: open.access,
     open: phoneLine.windowOpen(now),
     max: TASK_MAX,
     // The orchestrator first: it is the one that hands the work to the others.
     bots: [...bots].sort((a, b) => Number(b.id === settings.orchestrator) - Number(a.id === settings.orchestrator)).map((b) => ({ id: b.id, name: b.name, role: b.role })),
-    tasks: list.reverse().map((p) => phoneTaskView(p, false)),
+    tasks: list.reverse().map((p) => phoneTaskView(p, false, open.answered)),
   };
 }
 
@@ -764,7 +819,7 @@ async function phoneTaskOne(id: string): Promise<PhoneTaskView | null> {
   if (!sendingOn(await loadSettings())) return null;
   await loadMcps();
   const found = (await phoneLineNow(Date.now())).find((p) => p.id === id);
-  return found ? phoneTaskView(found, true) : null;
+  return found ? phoneTaskView(found, true, (await openRequests()).answered) : null;
 }
 
 /** A task arrives from the phone. It is only left in the line: an open window takes it and runs it like any other. */
@@ -827,7 +882,10 @@ function phoneTaskTexts() {
     less: t('Mostrar menos'),
     noAnswer: t('O bot terminou sem escrever uma resposta.'),
     needsHere: t('O bot parou e espera você. O pedido dele aparece no alto desta página; se não aparecer, veja no computador.'),
-    needsComputer: t('O bot precisa de um acesso que ainda não tem. Um acesso pedido por uma tarefa do celular só é liberado no computador: abra o KodeBots lá para responder.'),
+    needsComputer: t('O bot precisa de um acesso que ainda não tem. Um acesso novo só é liberado no computador: abra o KodeBots lá para responder.'),
+    needsAnswered: t('Você já respondeu. O bot continua no computador, e a resposta dele aparece aqui.'),
+    atComputer: t('Um pedido de acesso espera a sua resposta no computador. Um acesso novo só é liberado lá.'),
+    atComputerMany: t('{n} pedidos de acesso esperam a sua resposta no computador. Um acesso novo só é liberado lá.'),
     states: { waiting: t('Na fila'), working: t('Trabalhando'), done: t('Pronta'), failed: t('Não deu certo'), needs: t('Precisa de você') },
     errors: {
       empty: t('Escreva o que você precisa antes de enviar.'),
@@ -836,7 +894,7 @@ function phoneTaskTexts() {
       claude: t('O Claude Code não está pronto no computador. Abra o KodeBots no computador para ver o que falta.'),
       full: t('Já há {n} tarefas na fila. Espere uma delas começar para enviar outra.', { n: MAX_WAITING }),
       hour: t('Você já enviou {n} tarefas na última hora. Espere um pouco para enviar outra.', { n: MAX_HOUR }),
-      needs: t('Já há {n} tarefas esperando a sua resposta. Responda a elas antes de enviar outra.', { n: MAX_NEEDS }),
+      needs: t('Já há {n} tarefas esperando a sua resposta. Responda aos pedidos dos bots, aqui ou no computador, antes de enviar outra.', { n: MAX_NEEDS }),
       other: t('Não consegui enviar a tarefa. Tente de novo.'),
     },
   };
@@ -2247,7 +2305,10 @@ async function answer(req: IncomingMessage, res: ServerResponse, url: URL, parts
       if (kind === 'access' && !/^[\w.*:-]{1,160}$/.test(what)) return send(res, 400, { error: t('pedido inválido') });
       const resume = cleanResume(body);
       // An access asked by a task from the phone is answered at the computer only.
-      const computer = kind === 'access' && (await phoneBorn(resume.session));
+      const born = await phoneBorn(resume.session);
+      const computer = kind === 'access' && born;
+      // What was asked on the phone goes with the request: the card at the computer says where it came from and quotes it.
+      const asked = born ? await phoneAsked(resume.session) : undefined;
       const list = await loadRequests();
       // Two tasks refused the same thing: one question, and both pick up again.
       const open = kind === 'access' ? list.find((r) => r.kind === 'access' && !r.answer && r.bot === bot.id && r.what === what) : undefined;
@@ -2255,6 +2316,7 @@ async function answer(req: IncomingMessage, res: ServerResponse, url: URL, parts
         if (!open.resumes.some((r) => r.session === resume.session && r.taskId === resume.taskId) && open.resumes.length < 12) open.resumes.push(resume);
         // One question for both: from now on it is one the phone cannot answer.
         if (computer) open.computer = true;
+        if (asked !== undefined && open.asked === undefined) open.asked = asked;
         await writeJson(REQUESTS_FILE, list);
         return send(res, 200, open);
       }
@@ -2274,6 +2336,7 @@ async function answer(req: IncomingMessage, res: ServerResponse, url: URL, parts
         label: str(body.label, 120),
         resumes: [resume],
         ...(computer ? { computer: true } : {}),
+        ...(asked !== undefined ? { asked } : {}),
       };
       await writeJson(REQUESTS_FILE, [...list.slice(-60), made]);
       return send(res, 200, made);
@@ -2290,11 +2353,9 @@ async function answer(req: IncomingMessage, res: ServerResponse, url: URL, parts
       const list = await loadRequests();
       const mine = list.find((r) => r.id === id);
       if (mine) await writeJson(REQUESTS_FILE, list.filter((r) => r.id !== id));
-      // The window that took a yes carries it out: the run it starts in each of these conversations is the answer's, for a while.
-      if (mine?.answer === 'yes') {
-        if (answeredYes.size > 200) answeredYes.clear();
-        for (const r of mine.resumes) if (r.session) answeredYes.set(r.session, Date.now() + 6 * 3_600_000);
-      }
+      // The window that took a yes carries it out: the run it starts in each of these conversations is the answer's, for
+      // a while. Written on the task itself, so the yes is still known if the app starts again before that run.
+      if (mine?.answer === 'yes') await phoneLine.grant(mine.resumes.map((r) => r.session).filter(Boolean), Date.now()).catch(() => undefined);
       return send(res, 200, { taken: !!mine, request: mine ?? null });
     }
 
@@ -2319,6 +2380,8 @@ async function answer(req: IncomingMessage, res: ServerResponse, url: URL, parts
       const now = Date.now();
       phoneLine.sawWindow(now);
       const waiting = await inTurn('write', () => phoneLine.dropFor((bot) => !bots.some((b) => b.id === bot), now));
+      // The window reading the line is also when a task nobody can answer any more is ended.
+      await phoneLineNow(now);
       // The window only shows the text; the run takes it from the line. So a credential typed in it is masked here too.
       return send(res, 200, { on: true, waiting: waiting.map((p) => ({ id: p.id, bot: p.bot, task: scrub(p.task) })) });
     }
@@ -4014,8 +4077,13 @@ async function run(req: IncomingMessage, res: ServerResponse) {
   const routineId = validId(str(body.routine, 40)) ? str(body.routine, 40) : '';
   /** The task asked from the phone this run belongs to, if any: the phone is told how it went. */
   let phoneId = PHONE_TASK_ID.test(str(body.phoneTask, 20)) ? str(body.phoneTask, 20) : '';
+  /** The conversation whose answered request this run carries out, when the window says it is one. */
+  const answeredIn = body.answered === true && !phoneId && validUuid(str(body.session, 40)) ? str(body.session, 40) : '';
   const refuse = async (status: number, error: string, passes = false) => {
     if (routineId) await noteRoutineRun(routineId, { at: Date.now(), ok: false, session: '', summary: error.slice(0, 400), waiting: false });
+    // The run that would carry out the owner's yes did not start, and the window does not try again: a
+    // task from the phone that waited for it ends here, instead of saying "the bot continues" to nobody.
+    if (answeredIn) await inTurn('write', () => phoneLine.giveUp(answeredIn, Date.now())).catch(() => undefined);
     // A reason that passes (the bot is busy) sends the task back to the line; any other ends it, and the phone reads why.
     if (phoneId) await inTurn('write', () => (passes ? phoneLine.release(phoneId, Date.now()) : phoneLine.refuse(phoneId, error, Date.now()))).catch(() => undefined);
     return send(res, status, { error });
@@ -4073,7 +4141,8 @@ async function run(req: IncomingMessage, res: ServerResponse) {
   // A conversation that a phone task left waiting for the owner goes on because the owner said yes: the phone follows it
   // to the end. Only the run that carries that answer out counts. A turn typed at the computer in the same conversation
   // is the owner's own, and its answer does not go to the phone.
-  else if (!phoneId && sameBot && body.answered === true && takeAnswered(session.id)) phoneId = await inTurn('write', () => phoneLine.resume(session.id, Date.now())).catch(() => '');
+  // The yes is on the task itself (see `grant`), so it is taken once and also after the app started again.
+  else if (!phoneId && sameBot && answeredIn === session.id) phoneId = await inTurn('write', () => phoneLine.resume(session.id, Date.now())).catch(() => '');
   busyBots.add(bot.id);
   activeRuns++;
   const taskRef = project && validId(str(body.taskId, 40)) ? str(body.taskId, 40) : '';
@@ -4085,6 +4154,12 @@ async function run(req: IncomingMessage, res: ServerResponse) {
   let needsOwner = '';
   /** Actions the permissions refused in this run: a routine with some is waiting for the owner too. */
   let refusedActions = 0;
+  /** The tools those refusals were about, the clones' and the team's too: what the window can ask the owner to release. */
+  const refusedNames = new Set<string>();
+  const noteRefused = (r: RunResult) => {
+    // Only a name a request can carry: a refusal without one raises no card, and nothing waits for it.
+    for (const name of r.denied ?? []) if (/^[\w.*:-]{1,160}$/.test(name)) refusedNames.add(name);
+  };
   let stopped = false;
   const children = new Set<ChildProcess>();
   res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -4138,6 +4213,7 @@ async function run(req: IncomingMessage, res: ServerResponse) {
       last = await runWithClones(ctx, bot, prompt, { id: session.id, resume }, team);
       turn.tokens += last.tokens;
       denials += last.denials;
+      noteRefused(last);
       resume = true;
       const plan = last.ok && !stopped && round < 2 ? parseDelegation(last.result, team, bot.id) : [];
       if (!plan.length) break;
@@ -4153,6 +4229,7 @@ async function run(req: IncomingMessage, res: ServerResponse) {
           busyBots.delete(mate.id);
           turn.tokens += r.tokens;
           denials += r.denials;
+          noteRefused(r);
           emit({ t: 'report', from: mate.id, to: bot.id, text: r.result, ok: r.ok });
           return `## ${mate.name} (${mate.role})${r.ok ? '' : ` — ${t('falhou')}`}\n${asData(t('resposta de {name}', { name: mate.name }), r.result || t('(sem resposta)'))}`;
         }),
@@ -4168,7 +4245,8 @@ async function run(req: IncomingMessage, res: ServerResponse) {
       emit({ t: 'needhelp', bot: bot.id, ...help });
     }
     refusedActions = denials;
-    emit({ t: 'done', bot: bot.id, ok: turn.ok, result: turn.result, tokens: turn.tokens, denials });
+    // The names go with the end of the run, when there are any: what a clone was refused reaches the window nowhere else.
+    emit({ t: 'done', bot: bot.id, ok: turn.ok, result: turn.result, tokens: turn.tokens, denials, ...(refusedNames.size ? { denied: [...refusedNames] } : {}) });
     // Rule in code before any model: a task that names its file is not done without that file.
     // The board task names its file; the sentence in the Portuguese task text is the fallback for tasks saved without one.
     const wanted = project && taskRef && turn.ok && !help ? boardTask?.file || (/[Ss]alve em ([\w-]+\.[a-z]{2,5})\b/.exec(task)?.[1] ?? '') : '';
@@ -4217,7 +4295,8 @@ async function run(req: IncomingMessage, res: ServerResponse) {
     await saveSession(session, bots, project).catch(() => undefined);
     if (routineId) await noteRoutineRun(routineId, { at: Date.now(), ok: turn.ok, session: session.id, summary: needsOwner || summary, waiting: !!needsOwner || refusedActions > 0 });
     // A question the owner can answer on the phone comes first; an access is answered at the computer.
-    const waitsFor = stopped ? '' : needsOwner ? 'help' : refusedActions > 0 ? 'access' : '';
+    // An access only when there is a tool to ask for: a refusal the window cannot turn into a request is not something to wait for.
+    const waitsFor: PhoneOwnerAsk = stopped ? '' : needsOwner ? 'help' : refusedNames.size > 0 ? 'access' : '';
     if (phoneId) await inTurn('write', () => phoneLine.finish(phoneId, { ok: turn.ok, result: phoneOutcome(turn, stopped, needsOwner), session: session.id, needs: waitsFor }, Date.now())).catch(() => undefined);
     await scrubDiary().catch(() => undefined);
     // A bot may have written notes: their vectors follow without making the next search wait.

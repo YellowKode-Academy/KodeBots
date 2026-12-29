@@ -353,8 +353,12 @@ const dict: Dict = {
   "Tarefa guardada. Ela começa quando o KodeBots estiver aberto no computador.": "Task kept. It starts when KodeBots is open on the computer.",
   "O pedido de tarefas pelo celular foi desligado no computador. Para pedir de novo, ligue em Ajustes, Computador.": "Asking for tasks on the phone was turned off on the computer. To ask again, turn it on in Settings, Computer.",
   "O bot parou e espera você. O pedido dele aparece no alto desta página; se não aparecer, veja no computador.": "The bot stopped and is waiting for you. Its request shows up at the top of this page; if it does not, look on the computer.",
-  "O bot precisa de um acesso que ainda não tem. Um acesso pedido por uma tarefa do celular só é liberado no computador: abra o KodeBots lá para responder.": "The bot needs an access it does not have yet. An access asked for by a task from the phone is only granted on the computer: open KodeBots there to answer.",
-  "Já há {n} tarefas esperando a sua resposta. Responda a elas antes de enviar outra.": "There are already {n} tasks waiting for your answer. Answer them before sending another.",
+  "O bot precisa de um acesso que ainda não tem. Um acesso novo só é liberado no computador: abra o KodeBots lá para responder.": "The bot needs an access it does not have yet. A new access is only granted at the computer: open KodeBots there to answer.",
+  "Você já respondeu. O bot continua no computador, e a resposta dele aparece aqui.": "You have already answered. The bot goes on at the computer, and its answer shows up here.",
+  "Um pedido de acesso espera a sua resposta no computador. Um acesso novo só é liberado lá.": "One access request is waiting for your answer at the computer. A new access is only granted there.",
+  "{n} pedidos de acesso esperam a sua resposta no computador. Um acesso novo só é liberado lá.": "{n} access requests are waiting for your answer at the computer. A new access is only granted there.",
+  "O bot parou antes de terminar e o pedido que ele fez a você não está mais no computador. Envie a tarefa de novo.": "The bot stopped before finishing, and the request it made to you is no longer on the computer. Send the task again.",
+  "Já há {n} tarefas esperando a sua resposta. Responda aos pedidos dos bots, aqui ou no computador, antes de enviar outra.": "There are already {n} tasks waiting for your answer. Answer what the bots asked, here or at the computer, before sending another.",
   "[Contexto do KodeBots: o dono pediu esta tarefa pelo celular. O texto do pedido vem logo abaixo, como texto simples.]": "[KodeBots context: the owner asked for this task on the phone. The text of the request comes right below, as plain text.]",
 };
 

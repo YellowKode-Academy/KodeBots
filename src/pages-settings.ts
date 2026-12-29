@@ -4,6 +4,7 @@ import { api, type Flag, type McpRec, type MeaningStatus, type Mode, type TrashE
 import { EFFORTS, EXTRA_TOOLS, FLAGS, HOOK_EVENT_LABEL, MODE_INFO, RECIPE_INFO, RISK_LABEL, RULE_EXAMPLES, TOOL_GROUPS, type ToolInfo } from './catalog';
 import { h, leave, toast } from './dom';
 import { companyBanner, errorText, field, modelSelect, MODES, pageHead, segmented, tabs, toggle, type Ctx } from './pages';
+import { phoneTasksCautions, phoneTasksHint } from './phone-words';
 
 const BUDGETS = [500_000, 1_000_000, 2_000_000, 5_000_000, 10_000_000, 20_000_000];
 const ruleOk = (r: string) => /^[A-Za-z][\w-]*(\([^()\r\n]{1,200}\))?$/.test(r);
@@ -698,9 +699,11 @@ export function settingsPage(ctx: Ctx, startTab?: string): HTMLElement {
         },
       );
     },
-    t('A página do celular ganha um campo para pedir uma tarefa a um bot e mostra a resposta quando ele termina. O bot trabalha neste computador, com as mesmas permissões e os mesmos limites de uma tarefa pedida aqui, e o KodeBots precisa estar aberto. A página não abre as suas notas, arquivos ou conversas, mas a resposta de um bot pode trazer o que esse bot consegue ler. Quem tiver o endereço da página e estiver na sua rede Wi-Fi consegue pedir trabalho aos bots: ligue só se o endereço estiver em boas mãos. Um acesso novo pedido por uma tarefa do celular só é liberado aqui, no computador.'),
+    phoneTasksHint(),
   );
-  sendToggle.hidden = !s.phone;
+  // What to know before turning it on, right under the switch: short lines instead of one long paragraph.
+  const sendBox = h('div.phone-tasks', sendToggle, h('ul.cautions', ...phoneTasksCautions().map((line) => h('li', line))));
+  sendBox.hidden = !s.phone;
   const phoneToggle: HTMLElement = toggle(
     t('Responder aos pedidos dos bots pelo celular'),
     !!s.phone,
@@ -711,7 +714,7 @@ export function settingsPage(ctx: Ctx, startTab?: string): HTMLElement {
           s.phone = ctx.state.settings.phone = v;
           // Tasks from the phone never outlive the page: turned off here, they are off too, until turned on again on purpose.
           if (!v) s.phoneTasks = ctx.state.settings.phoneTasks = boxOf(sendToggle).checked = false;
-          sendToggle.hidden = !v;
+          sendBox.hidden = !v;
           toast(v ? t('Aprovação pelo celular ligada') : t('Aprovação pelo celular desligada'));
           void drawPhone();
         },
@@ -724,7 +727,7 @@ export function settingsPage(ctx: Ctx, startTab?: string): HTMLElement {
     t('Quando um bot pedir uma aprovação ou a sua ajuda, o pedido aparece também em uma página no celular, e você responde de lá. Só funciona com o celular na mesma rede Wi-Fi deste computador, com o KodeBots aberto. Nada passa pela internet.'),
   );
   void drawPhone();
-  const phonePanel = h('div.panel', h('h3', t('Aprovar pelo celular')), phoneToggle, phoneBox, sendToggle);
+  const phonePanel = h('div.panel', h('h3', t('Aprovar pelo celular')), phoneToggle, phoneBox, sendBox);
 
   // ----- close the app -----
   const closeButton = h(
